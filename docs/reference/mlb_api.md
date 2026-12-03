@@ -31,7 +31,7 @@ if __name__ == "__main__":
 
 ## Available Methods
 
-`divisions`, `draft`, `film_room_search`, `game_boxscore`, `game_boxscore_stats`, `game_feed_live`, `game_highlights`, `game_linescore`, `game_play_by_play`, `game_win_probability`, `leagues`, `people`, `people_awards`, `pitch_arsenal`, `player_stats`, `postseason_schedule`, `prospect_rankings`, `resolve_team_id`, `roster`, `schedule`, `standings`, `stat_leaders`, `team_stats`, `teams`, `top_prospects`, `transactions`, `venues`.
+`divisions`, `draft`, `film_room_search`, `game_boxscore`, `game_boxscore_stats`, `game_context`, `game_feed_live`, `game_highlights`, `game_linescore`, `game_play_by_play`, `game_win_probability`, `leagues`, `people`, `people_awards`, `pitch_arsenal`, `player_stats`, `postseason_schedule`, `prospect_rankings`, `resolve_team_id`, `roster`, `schedule`, `standings`, `stat_leaders`, `team_stats`, `teams`, `top_prospects`, `transactions`, `venues`.
 
 ## API Reference
 

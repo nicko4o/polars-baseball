@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added `client.mlb.game_context()` to retrieve single-row game-level weather, game info (`attendance`, `firstPitch`, `gameDurationMinutes`), and home/base umpire metadata.
+
 ## [0.30.0] - 2026-11-19
 
 ### Added

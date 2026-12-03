@@ -1,0 +1,101 @@
+{
+  "gamePk": 745726,
+  "gameData": {
+    "weather": {
+      "condition": "Partly Cloudy",
+      "temp": "74",
+      "wind": "10 mph, Out To CF"
+    },
+    "gameInfo": {
+      "attendance": 41234,
+      "firstPitch": "2024-06-15T23:10:00Z",
+      "gameDurationMinutes": 162
+    }
+  },
+  "liveData": {
+    "plays": {
+      "allPlays": [
+        {
+          "about": {
+            "atBatIndex": 0,
+            "playId": "play-ctx-1"
+          },
+          "matchup": {
+            "batter": {
+              "id": 545361,
+              "fullName": "Mike Trout"
+            },
+            "pitcher": {
+              "id": 675911,
+              "fullName": "Spencer Strider"
+            }
+          },
+          "playEvents": [
+            {
+              "isPitch": true,
+              "index": 0,
+              "pitchNumber": 1,
+              "details": {
+                "event": "Strikeout",
+                "description": "Called Strike",
+                "type": {
+                  "code": "FF"
+                }
+              },
+              "pitchData": {
+                "startSpeed": 98.4,
+                "breaks": {
+                  "spinRate": 2450
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "boxscore": {
+      "officials": [
+        {
+          "official": {
+            "id": 427361,
+            "fullName": "Dan Bellino",
+            "link": "/api/v1/people/427361"
+          },
+          "officialType": "Home Plate"
+        },
+        {
+          "official": {
+            "id": 427192,
+            "fullName": "Phil Cuzzi",
+            "link": "/api/v1/people/427192"
+          },
+          "officialType": "First Base"
+        },
+        {
+          "official": {
+            "id": 482610,
+            "fullName": "Mark Ripperger",
+            "link": "/api/v1/people/482610"
+          },
+          "officialType": "Second Base"
+        },
+        {
+          "official": {
+            "id": 427044,
+            "fullName": "Tony Randazzo",
+            "link": "/api/v1/people/427044"
+          },
+          "officialType": "Third Base"
+        },
+        {
+          "official": {
+            "id": 483585,
+            "fullName": "Clint Vondrak",
+            "link": "/api/v1/people/483585"
+          },
+          "officialType": "Left Field"
+        }
+      ]
+    }
+  }
+}

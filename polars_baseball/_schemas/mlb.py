@@ -353,3 +353,22 @@ MLB_GAME_HIGHLIGHTS_TYPES: Final[dict[str, pl.DataType | type[pl.DataType]]] = {
     "url": pl.String,
     "best_mp4_url": pl.String,
 }
+
+MLB_GAME_CONTEXT_REQUIRED: Final[tuple[str, ...]] = ("gamePk",)
+MLB_GAME_CONTEXT_TYPES: Final[dict[str, pl.DataType | type[pl.DataType]]] = {
+    "gamePk": pl.Int64,
+    "weatherCondition": pl.String,
+    "weatherTemp": pl.Int64,
+    "weatherWind": pl.String,
+    "attendance": pl.Int64,
+    "firstPitch": pl.String,
+    "gameDurationMinutes": pl.Int64,
+    "hpUmpireId": pl.Int64,
+    "hpUmpireName": pl.String,
+    "firstBaseUmpireId": pl.Int64,
+    "firstBaseUmpireName": pl.String,
+    "secondBaseUmpireId": pl.Int64,
+    "secondBaseUmpireName": pl.String,
+    "thirdBaseUmpireId": pl.Int64,
+    "thirdBaseUmpireName": pl.String,
+}
