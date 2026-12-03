@@ -1,16 +1,18 @@
 """MLB Stats API parsers for game data—boxscores, boxscore stats, play-by-play, win probability, and linescore."""
 
 import re
-from typing import Final, cast
+from typing import Final, NamedTuple, cast
 
 import polars as pl
 
-from polars_baseball._json_utils import JsonObject, safe_child_dict, to_int
+from polars_baseball._json_utils import JsonObject, safe_child_dict, to_int, to_str
 from polars_baseball._schema_utils import validate_and_cast_schema
 from polars_baseball._schemas.mlb import (
     MLB_BOXSCORE_REQUIRED,
     MLB_BOXSCORE_STATS_TYPES,
     MLB_BOXSCORE_TYPES,
+    MLB_GAME_CONTEXT_REQUIRED,
+    MLB_GAME_CONTEXT_TYPES,
     MLB_GAME_HIGHLIGHTS_REQUIRED,
     MLB_GAME_HIGHLIGHTS_TYPES,
     MLB_LINESCORE_REQUIRED,
@@ -20,7 +22,13 @@ from polars_baseball._schemas.mlb import (
     MLB_PBP_REQUIRED,
     MLB_PBP_TYPES,
 )
-from polars_baseball.parsers.mlb.types import BoxscorePlayerDict, LinescoreDict, LiveFeedPitchDict, PlayByPlayDict
+from polars_baseball.parsers.mlb.types import (
+    BoxscorePlayerDict,
+    GameContextDict,
+    LinescoreDict,
+    LiveFeedPitchDict,
+    PlayByPlayDict,
+)
 
 
 def _parse_batting_order(player_data: JsonObject) -> int | None:
@@ -371,4 +379,68 @@ def parse_mlb_game_highlights(data: JsonObject, game_pk: int) -> pl.DataFrame:
         pl.DataFrame(rows, schema=MLB_GAME_HIGHLIGHTS_TYPES),
         MLB_GAME_HIGHLIGHTS_REQUIRED,
         MLB_GAME_HIGHLIGHTS_TYPES,
+    )
+
+
+_UMPIRE_ROLES: Final[frozenset[str]] = frozenset({"Home Plate", "First Base", "Second Base", "Third Base"})
+
+
+class _Umpire(NamedTuple):
+    id: int | None = None
+    name: str | None = None
+
+
+def _extract_umpires(officials: object) -> dict[str, _Umpire]:
+    if not isinstance(officials, list):
+        return {}
+    umpires: dict[str, _Umpire] = {}
+    for entry in officials:
+        if not isinstance(entry, dict):
+            continue
+        role = str(entry.get("officialType", ""))
+        if role not in _UMPIRE_ROLES:
+            continue
+        official = safe_child_dict(entry, "official")
+        umpires[role] = _Umpire(
+            id=to_int(official.get("id")),
+            name=to_str(official.get("fullName")),
+        )
+    return umpires
+
+
+def parse_mlb_game_context(data: JsonObject, game_pk: int) -> pl.DataFrame:
+    """Parse game-level weather, gameInfo, and umpires from /v1.1/game/{gamePk}/feed/live."""
+    game_data = safe_child_dict(data, "gameData")
+    weather = safe_child_dict(game_data, "weather")
+    game_info = safe_child_dict(game_data, "gameInfo")
+    live_data = safe_child_dict(data, "liveData")
+    boxscore = safe_child_dict(live_data, "boxscore")
+    umpires = _extract_umpires(boxscore.get("officials"))
+
+    hp = umpires.get("Home Plate", _Umpire())
+    first = umpires.get("First Base", _Umpire())
+    second = umpires.get("Second Base", _Umpire())
+    third = umpires.get("Third Base", _Umpire())
+
+    row: GameContextDict = {
+        "gamePk": game_pk,
+        "weatherCondition": to_str(weather.get("condition")),
+        "weatherTemp": to_int(weather.get("temp")),
+        "weatherWind": to_str(weather.get("wind")),
+        "attendance": to_int(game_info.get("attendance")),
+        "firstPitch": to_str(game_info.get("firstPitch")),
+        "gameDurationMinutes": to_int(game_info.get("gameDurationMinutes")),
+        "hpUmpireId": hp.id,
+        "hpUmpireName": hp.name,
+        "firstBaseUmpireId": first.id,
+        "firstBaseUmpireName": first.name,
+        "secondBaseUmpireId": second.id,
+        "secondBaseUmpireName": second.name,
+        "thirdBaseUmpireId": third.id,
+        "thirdBaseUmpireName": third.name,
+    }
+    return validate_and_cast_schema(
+        pl.DataFrame([row], schema=MLB_GAME_CONTEXT_TYPES),
+        MLB_GAME_CONTEXT_REQUIRED,
+        MLB_GAME_CONTEXT_TYPES,
     )

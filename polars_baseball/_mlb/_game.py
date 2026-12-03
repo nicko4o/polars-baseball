@@ -22,6 +22,7 @@ from polars_baseball.exceptions import InvalidParameterError
 from polars_baseball.parsers.mlb import (
     parse_mlb_boxscore,
     parse_mlb_boxscore_stats,
+    parse_mlb_game_context,
     parse_mlb_game_feed_live,
     parse_mlb_game_highlights,
     parse_mlb_game_linescore,
@@ -157,4 +158,27 @@ class MlbGameMixin:
             use_cache=True,
             max_age=MLB_CACHE_MAX_AGE,
             force_update=force_update,
+        )
+
+    async def game_context(self, game_pk: int, force_update: bool = False) -> pl.DataFrame:
+        """Fetch MLB game context (weather, umpires, and game info metadata).
+
+        Note:
+            Raises InvalidParameterError when game_pk <= 0. Uses the live feed
+            endpoint with a short live-endpoint cache TTL (10s) and returns a
+            single-row DataFrame with nullable fields if metadata is unavailable.
+        """
+        if game_pk <= 0:
+            raise InvalidParameterError("game_pk must be a positive integer.")
+        url = live_feed_url(game_pk)
+        key = generate_cache_key(url, {"schema": "context"})
+        return await self._gateway.fetch(
+            url,
+            None,
+            "Failed to fetch or parse MLB game context",
+            lambda d: parse_mlb_game_context(d, game_pk),
+            use_cache=True,
+            max_age=MLB_LIVE_ENDPOINT_CACHE_MAX_AGE,
+            force_update=force_update,
+            cache_key=key,
         )

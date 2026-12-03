@@ -276,3 +276,21 @@ class LinescoreDict(TypedDict):
     awayRuns: int | None
     awayHits: int | None
     awayErrors: int | None
+
+
+class GameContextDict(TypedDict):
+    gamePk: int
+    weatherCondition: str | None
+    weatherTemp: int | None
+    weatherWind: str | None
+    attendance: int | None
+    firstPitch: str | None
+    gameDurationMinutes: int | None
+    hpUmpireId: int | None
+    hpUmpireName: str | None
+    firstBaseUmpireId: int | None
+    firstBaseUmpireName: str | None
+    secondBaseUmpireId: int | None
+    secondBaseUmpireName: str | None
+    thirdBaseUmpireId: int | None
+    thirdBaseUmpireName: str | None

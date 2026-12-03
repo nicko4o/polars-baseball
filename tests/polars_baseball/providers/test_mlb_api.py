@@ -1,5 +1,6 @@
 import json
 from datetime import date, timedelta
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import polars as pl
@@ -27,6 +28,7 @@ mlb_divisions = _mlb_call("divisions")
 mlb_draft = _mlb_call("draft")
 mlb_game_boxscore = _mlb_call("game_boxscore")
 mlb_game_boxscore_stats = _mlb_call("game_boxscore_stats")
+mlb_game_context = _mlb_call("game_context")
 mlb_game_feed_live = _mlb_call("game_feed_live")
 mlb_game_linescore = _mlb_call("game_linescore")
 mlb_game_play_by_play = _mlb_call("game_play_by_play")
@@ -1728,3 +1730,56 @@ async def test_mlb_game_linescore_bad_home_away() -> None:
     assert df.height == 1
     assert df["homeRuns"][0] is None
     assert df["awayRuns"][0] is None
+
+
+def _mock_game_context_client() -> tuple[BaseballClient, AsyncMock]:
+    fixture_path = Path(__file__).resolve().parent.parent / "data" / "mlb_game_feed_live_sample.json"
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text = AsyncMock(return_value=fixture_path.read_text(encoding="utf-8"))
+    return BaseballClient(http=mock_http), mock_http
+
+
+@pytest.mark.asyncio
+async def test_mlb_game_context_basic() -> None:
+    ctx, _ = _mock_game_context_client()
+
+    df = await mlb_game_context(game_pk=745726, context=ctx)
+
+    assert isinstance(df, pl.DataFrame)
+    assert df.height == 1
+    assert df["gamePk"][0] == 745726
+    assert df["weatherCondition"][0] == "Partly Cloudy"
+    assert df["weatherTemp"][0] == 74
+    assert df["weatherWind"][0] == "10 mph, Out To CF"
+    assert df["attendance"][0] == 41234
+    assert df["firstPitch"][0] == "2024-06-15T23:10:00Z"
+    assert df["gameDurationMinutes"][0] == 162
+    assert df["hpUmpireId"][0] == 427361
+    assert df["hpUmpireName"][0] == "Dan Bellino"
+
+
+@pytest.mark.asyncio
+async def test_mlb_game_context_invalid_params() -> None:
+    with pytest.raises(InvalidParameterError, match="game_pk must be a positive integer"):
+        await mlb_game_context(game_pk=0)
+    with pytest.raises(InvalidParameterError, match="game_pk must be a positive integer"):
+        await mlb_game_context(game_pk=-1)
+
+
+@pytest.mark.asyncio
+async def test_mlb_game_context_cache_isolation_and_force_update() -> None:
+    ctx, mock_http = _mock_game_context_client()
+
+    live_df = await mlb_game_feed_live(game_pk=745726, context=ctx)
+    ctx_df = await mlb_game_context(game_pk=745726, context=ctx)
+    live_df_cached = await mlb_game_feed_live(game_pk=745726, context=ctx)
+    ctx_df_cached = await mlb_game_context(game_pk=745726, context=ctx)
+
+    assert mock_http.get_text.call_count == 2
+    assert "pitchIndex" in live_df.columns
+    assert "pitchIndex" in live_df_cached.columns
+    assert "weatherTemp" in ctx_df.columns
+    assert "weatherTemp" in ctx_df_cached.columns
+
+    await mlb_game_context(game_pk=745726, force_update=True, context=ctx)
+    assert mock_http.get_text.call_count == 3
