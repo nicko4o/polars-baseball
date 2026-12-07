@@ -33,6 +33,7 @@ ARCHIVES_DIR: Final[str] = "_archives"
 PARQUET_SUFFIX: Final[str] = ".parquet"
 ZIP_SUFFIX: Final[str] = ".zip"
 MAX_ZIP_MEMBER_BYTES: Final[int] = 256 * 1024 * 1024
+MAX_ZIP_TOTAL_BYTES: Final[int] = 512 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -182,9 +183,20 @@ def _read_archive_zip_to_df(file_or_bytes: Path | bytes, table: CompiledTable, e
     try:
         file_like = io.BytesIO(file_or_bytes) if isinstance(file_or_bytes, bytes) else file_or_bytes
         with zipfile.ZipFile(file_like) as archive:
-            member = _resolve_archive_member(archive, table)
-            raw = _read_bounded_zip_member(archive, member)
-        return _read_csv_bytes(raw, table)
+            members = _resolve_archive_members(archive, table)
+            frames: list[pl.DataFrame] = []
+            total_bytes = 0
+            for member in members:
+                raw = _read_bounded_zip_member(archive, member)
+                total_bytes += len(raw)
+                if total_bytes > MAX_ZIP_TOTAL_BYTES:
+                    raise UpstreamDataCorruptedError(
+                        f"Archive members exceed maximum allowed total uncompressed size ({MAX_ZIP_TOTAL_BYTES} bytes)."
+                    )
+                frames.append(_read_csv_bytes(raw, table))
+        if len(frames) == 1:
+            return frames[0]
+        return pl.concat(frames, how="diagonal_relaxed")
     except zipfile.BadZipFile as err:
         raise UpstreamDataCorruptedError(error_message) from err
 
@@ -213,19 +225,19 @@ def _read_csv_bytes(raw: bytes, table: CompiledTable) -> pl.DataFrame:
     )
 
 
-def _resolve_archive_member(archive: zipfile.ZipFile, table: CompiledTable) -> str:
+def _resolve_archive_members(archive: zipfile.ZipFile, table: CompiledTable) -> list[str]:
     if table.archive_member is not None:
         if table.archive_member in archive.namelist():
-            return table.archive_member
+            return [table.archive_member]
         raise UpstreamStructureChangedError(f"Compiled table archive member not found: {table.archive_member}")
 
     if table.archive_member_pattern is None:
         raise UpstreamStructureChangedError(f"Compiled table has no archive member selector: {table.table_name}")
 
     pattern = re.compile(table.archive_member_pattern)
-    for name in archive.namelist():
-        if pattern.search(name):
-            return name
+    matches = sorted(name for name in archive.namelist() if pattern.search(name))
+    if matches:
+        return matches
     raise UpstreamStructureChangedError(
         f"Compiled table archive member pattern not found: {table.archive_member_pattern}"
     )

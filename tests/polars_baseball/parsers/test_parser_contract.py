@@ -61,3 +61,18 @@ def test_validate_and_cast_schema_casting_failure() -> None:
 
     with pytest.raises(InvalidSchemaError, match="Failed to cast DataFrame columns"):
         validate_and_cast_schema(df, required_cols=["Year"], type_mapping=type_mapping)
+
+
+def test_validate_and_cast_schema_converts_empty_string_to_null_for_non_string() -> None:
+    from polars_baseball._schema_utils import validate_and_cast_schema
+
+    df = pl.DataFrame({"Score": ["", "5"], "Note": ["", "ok"]})
+    result = validate_and_cast_schema(
+        df,
+        required_cols=["Score", "Note"],
+        type_mapping={"Score": pl.Int64, "Note": pl.String},
+    )
+
+    assert result["Score"].dtype == pl.Int64
+    assert result["Score"].to_list() == [None, 5]
+    assert result["Note"].to_list() == ["", "ok"]

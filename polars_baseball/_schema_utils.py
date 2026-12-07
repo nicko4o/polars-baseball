@@ -5,6 +5,13 @@ import polars as pl
 from polars_baseball.exceptions import InvalidSchemaError
 
 
+def _cast_expr(col: str, source_type: pl.DataType, target_type: pl.DataType | type[pl.DataType]) -> pl.Expr:
+    if source_type == pl.String and target_type != pl.String:
+        cleaned = pl.when(pl.col(col).str.strip_chars() == "").then(None).otherwise(pl.col(col))
+        return cleaned.cast(target_type).alias(col)
+    return pl.col(col).cast(target_type)
+
+
 def validate_and_cast_schema(
     df: pl.DataFrame,
     required_cols: Sequence[str],
@@ -22,7 +29,7 @@ def validate_and_cast_schema(
         raise InvalidSchemaError(f"Missing required columns from upstream data: {missing_cols}")
 
     cast_exprs = [
-        pl.col(col).cast(target_type)
+        _cast_expr(col, df.schema[col], target_type)
         for col, target_type in type_mapping.items()
         if col in df.columns and df.schema[col] != target_type
     ]

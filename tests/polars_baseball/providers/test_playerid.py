@@ -114,6 +114,31 @@ async def test_chadwick_register_fails_when_archive_has_no_people_csv(tmp_path: 
 
 
 @pytest.mark.asyncio
+async def test_chadwick_register_reads_all_people_shards(tmp_path: Path) -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "register-master/data/people-0.csv",
+            "name_last,name_first,key_mlbam,key_retro,key_bbref,key_fangraphs,mlb_played_first,mlb_played_last\n"
+            "aaron,hank,110001,aaroh101,aaronha01,1000001,1954,1976\n",
+        )
+        archive.writestr(
+            "register-master/data/people-1.csv",
+            "name_last,name_first,key_mlbam,key_retro,key_bbref,key_fangraphs,mlb_played_first,mlb_played_last\n"
+            "trout,mike,545361,troum001,troutmi01,10155,2011,2026\n",
+        )
+
+    mock_http = MagicMock()
+    mock_http.get_bytes = AsyncMock(return_value=buffer.getvalue())
+    client = BaseballClient(http=mock_http, cache=FileCacheAdapter(tmp_path))
+
+    df = await client.lookup.chadwick_register()
+
+    assert df["name_last"].to_list() == ["aaron", "trout"]
+    assert df["key_mlbam"].to_list() == [110001, 545361]
+
+
+@pytest.mark.asyncio
 @patch("polars_baseball.lookup.LookupClient.get_lookup_table", new_callable=AsyncMock)
 async def test_playerid_lookup_exact(mock_get_table: AsyncMock, mock_player_table: pl.DataFrame) -> None:
     mock_get_table.return_value = mock_player_table
