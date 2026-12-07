@@ -264,6 +264,42 @@ async def test_active_spin_raises_when_all_fetches_fail() -> None:
 
 
 @pytest.mark.asyncio
+async def test_active_spin_falls_back_when_spin_based_returns_empty_csv() -> None:
+    mock_cache = MagicMock()
+    mock_cache.get.return_value = None
+    mock_cache.get_or_fetch = AsyncMock(side_effect=_get_or_fetch)
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text.side_effect = [
+        "last_name, first_name,player_id,year\n",
+        _MOCK_CSV,
+    ]
+    ctx = BaseballClient(http=mock_http, cache=mock_cache)
+
+    with pytest.warns(UserWarning, match="spin-based"):
+        df = await statcast_pitcher_active_spin(2024, context=ctx)
+
+    assert isinstance(df, pl.DataFrame)
+    assert df.height == 2
+    assert mock_http.get_text.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_bat_tracking_sends_season_start_and_end_params() -> None:
+    mock_cache = MagicMock()
+    mock_cache.get.return_value = None
+    mock_cache.get_or_fetch = AsyncMock(side_effect=_get_or_fetch)
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text.return_value = _MOCK_CSV
+    ctx = BaseballClient(http=mock_http, cache=mock_cache)
+
+    await statcast_bat_tracking(2024, player_type="batter", context=ctx)
+
+    params = mock_http.get_text.call_args.kwargs["params"]
+    assert params["seasonStart"] == "2024"
+    assert params["seasonEnd"] == "2024"
+
+
+@pytest.mark.asyncio
 async def test_pitch_arsenal_accepts_enum() -> None:
     mock_cache = MagicMock()
     mock_cache.get.return_value = None

@@ -272,3 +272,32 @@ def test_parse_fangraphs_season_schedule_invalid_format() -> None:
 
     with pytest.raises(UpstreamStructureChangedError, match="'schedule' in FanGraphs response must be a list"):
         parse_fangraphs_season_schedule({"schedule": "not a list"})
+
+
+def test_parse_fangraphs_season_schedule_handles_empty_string_integers() -> None:
+    from polars_baseball.parsers.fangraphs import parse_fangraphs_season_schedule
+
+    payload = {
+        "teamId": 4,
+        "schedule": [
+            {
+                "GameId": 12345,
+                "season": 2017,
+                "GameDateParam": "2017-04-03",
+                "TeamWinProb": -99.0,
+                "HomeWinProb": -99.0,
+                "HomeScore": "",
+                "WinTeamId": "",
+                "OppRuns": "",
+                "Result": "",
+            }
+        ],
+    }
+
+    df = parse_fangraphs_season_schedule(payload)
+
+    assert df["home_score"].dtype == pl.Int64
+    assert df["home_score"].to_list() == [None]
+    assert df["win_team_id"].to_list() == [None]
+    assert df["opp_runs"].to_list() == [None]
+    assert df["result"].to_list() == [""]

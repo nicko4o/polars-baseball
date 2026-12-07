@@ -179,7 +179,7 @@ class SavantLeaderboardMixin:
         for idx, spin_type in enumerate(_ACTIVE_SPIN_TYPE_ORDER):
             params = {"year": f"{year}_{spin_type}", "min": str(min_pitches), "hand": "", "csv": SAVANT_CSV_PARAM}
             df = await self._gateway.get_optional_dataset(url, params)
-            if df is not None:
+            if df is not None and not df.is_empty():
                 return df
             if idx == 0:
                 warnings.warn(
@@ -235,6 +235,8 @@ class SavantLeaderboardMixin:
             dateStart=f"{year}-01-01",
             dateEnd=f"{year}-12-31",
             minSwings=str(min_swings),
+            seasonStart=str(year),
+            seasonEnd=str(year),
             type=player_type,
         )
 

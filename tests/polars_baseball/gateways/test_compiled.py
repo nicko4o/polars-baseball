@@ -98,6 +98,31 @@ async def test_compiled_gateway_can_match_archive_member_pattern(tmp_path: Path)
     assert df["name"][0] == "Ada"
 
 
+@pytest.mark.asyncio
+async def test_compiled_gateway_concatenates_all_matching_archive_shards(tmp_path: Path) -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("source/data/people-0.csv", "id,name,score\n1,Ada,5.0\n")
+        archive.writestr("source/data/people-1.csv", "id,name,score\n2,Grace,10.5\n")
+        archive.writestr("source/data/notes.txt", "ignore\n")
+
+    mock_http = MagicMock()
+    mock_http.get_bytes = AsyncMock(return_value=buffer.getvalue())
+    ctx = BaseballClient(http=mock_http, cache=FileCacheAdapter(tmp_path))
+    table = CompiledTable(
+        dataset="demo",
+        table_name="people",
+        archive_url=ARCHIVE_URL,
+        archive_member_pattern=r"/people.*\.csv$",
+    )
+
+    gateway = CompiledDatasetGateway(ctx)
+    df = await gateway.read_table(table)
+
+    assert df["name"].to_list() == ["Ada", "Grace"]
+    assert df["score"].to_list() == [5.0, 10.5]
+
+
 def test_write_bytes_atomic_cleanup_on_error(tmp_path: Path) -> None:
     from unittest.mock import patch
 
