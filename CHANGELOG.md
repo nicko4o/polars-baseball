@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-07
+
+### Fixed
+
+- Fixed `client.lookup.chadwick_register()` (and `playerid_lookup()`) reading only the first `people-*.csv` shard from `chadwick-register.zip` instead of concatenating all matching shards.
+- Fixed `client.savant.pitcher_active_spin()` returning an empty DataFrame instead of falling back to `"observed"` when `"spin-based"` returns a header-only 0-row CSV (2017–2025).
+- Fixed `client.savant.bat_tracking()` (and `pitcher_bat_tracking()`) returning 0 rows for 2023–2025 by including `seasonStart` and `seasonEnd` query parameters.
+- Fixed `client.fangraphs.season_schedule()` failing with `InvalidSchemaError` when historical seasons return empty strings `""` for integer columns such as `home_score`, `win_team_id`, and `opp_runs`.
+
 ## [0.31.0] - 2026-12-03
 
 ### Added
