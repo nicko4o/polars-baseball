@@ -19,6 +19,7 @@ from polars_baseball._config import (
     STATCAST_DATE_STEP,
     STATCAST_FIRST_YEAR,
     STATCAST_INCREMENTAL_OVERLAP_DAYS,
+    STATCAST_ROW_LIMIT,
 )
 from polars_baseball._schemas.statcast import align_statcast_schemas
 from polars_baseball._season import (
@@ -152,7 +153,7 @@ class SavantStatcastMixin:
     _gateway: SavantGateway
     _dataset_gateway: StatcastDatasetGateway
 
-    async def _small_request(
+    async def _fetch_statcast_chunk(
         self,
         start_dt: date,
         end_dt: date,
@@ -169,6 +170,32 @@ class SavantStatcastMixin:
             SAVANT_STATCAST_SEARCH_URL,
             params=params,
         )
+
+    async def _small_request(
+        self,
+        start_dt: date,
+        end_dt: date,
+        team: str | None = None,
+    ) -> pl.DataFrame:
+        df = await self._fetch_statcast_chunk(start_dt, end_dt, team)
+        if df.height < STATCAST_ROW_LIMIT:
+            return df
+        if start_dt >= end_dt:
+            logger.warning(
+                "Statcast single-day query for %s returned %d rows (reached upstream cap of %d); cannot bisect further.",
+                start_dt,
+                df.height,
+                STATCAST_ROW_LIMIT,
+            )
+            return df
+
+        mid_dt = start_dt + timedelta(days=(end_dt - start_dt).days // 2)
+        left_df = await self._small_request(start_dt, mid_dt, team)
+        right_df = await self._small_request(mid_dt + timedelta(days=1), end_dt, team)
+        parts = [part for part in (left_df, right_df) if not part.is_empty()]
+        if not parts:
+            return pl.DataFrame()
+        return pl.concat(align_statcast_schemas(parts), how="diagonal")
 
     async def _player_request(
         self,

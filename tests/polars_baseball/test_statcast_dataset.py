@@ -390,3 +390,35 @@ async def test_sync_statcast_self_heals_early_ending_historical_season(client: B
             lf = await client.savant.scan_statcast(seasons=[2024], auto_download=True)
             assert lf.collect().height == 1
     mock_2.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_sync_statcast_bisects_truncated_chunks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from polars_baseball._client import HttpClient
+
+    monkeypatch.setattr("polars_baseball._savant._statcast.STATCAST_ROW_LIMIT", 2)
+    monkeypatch.setattr(
+        "polars_baseball._savant._statcast.statcast_date_range",
+        lambda *args, **kwargs: iter([(date(2024, 4, 1), date(2024, 4, 3))]),
+    )
+    per_day = {
+        "2024-04-01": "2024-04-01,1,1,1,2024",
+        "2024-04-02": "2024-04-02,2,1,1,2024",
+        "2024-04-03": "2024-04-03,3,1,1,2024",
+    }
+
+    async def _get_text(url: str, params: dict[str, str] | None = None, **kwargs: object) -> str:
+        assert params is not None
+        start, end = params["game_date_gt"], params["game_date_lt"]
+        rows = [row for day, row in sorted(per_day.items()) if start <= day <= end][:2]
+        return "game_date,game_pk,at_bat_number,pitch_number,game_year\n" + "\n".join(rows) + "\n"
+
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text = AsyncMock(side_effect=_get_text)
+    sync_client = BaseballClient.with_file_cache(tmp_path, http=mock_http)
+
+    paths = await sync_client.savant.sync_statcast([2024], verbose=False)
+
+    synced_df = pl.read_parquet(paths[0])
+    assert synced_df.height == 3
+    assert synced_df["game_date"].to_list() == ["2024-04-01", "2024-04-02", "2024-04-03"]
