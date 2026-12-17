@@ -57,12 +57,21 @@ _DATA_DIR = Path(str(resources_files("polars_baseball").joinpath("data")))
 _DATA_FILENAME = _DATA_DIR / "fangraphs_teams.csv"
 
 
+def _filter_chadwick_mlb_rows(table: pl.DataFrame) -> pl.DataFrame:
+    present = [col for col in _CHADWICK_MLB_ONLY_COLUMNS if col in table.columns]
+    if not present:
+        return table.head(0)
+    return table.filter(pl.any_horizontal([pl.col(c).is_not_null() for c in present]))
+
+
 def _chadwick_people_table() -> CompiledTable:
     return CompiledTable(
         dataset=CHADWICK_REGISTER_DATASET,
         table_name=CHADWICK_PEOPLE_TABLE,
         archive_url=CHADWICK_REGISTER_ARCHIVE_URL,
         archive_member_pattern=CHADWICK_PEOPLE_FILE_PATTERN,
+        columns=tuple(PLAYER_LOOKUP_SCHEMA.keys()),
+        shard_filter=_filter_chadwick_mlb_rows,
     )
 
 
@@ -80,7 +89,7 @@ def _normalize_chadwick_register(table: pl.DataFrame) -> pl.DataFrame:
         raise UpstreamParseError("Chadwick people table is empty.")
 
     normalized = _add_missing_lookup_columns(table)
-    normalized = normalized.filter(pl.any_horizontal([pl.col(c).is_not_null() for c in _CHADWICK_MLB_ONLY_COLUMNS]))
+    normalized = _filter_chadwick_mlb_rows(normalized)
     normalized = normalized.with_columns(
         pl.col("key_mlbam").fill_null(_MISSING_ID).cast(pl.Int64),
         pl.col("key_fangraphs").fill_null(_MISSING_ID).cast(pl.Int64),

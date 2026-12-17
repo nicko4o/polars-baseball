@@ -139,6 +139,51 @@ async def test_chadwick_register_reads_all_people_shards(tmp_path: Path) -> None
 
 
 @pytest.mark.asyncio
+async def test_chadwick_register_projects_and_filters_per_shard_in_cached_parquet(tmp_path: Path) -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "register-master/data/people-0.csv",
+            "key_person,extra_col,name_last,name_first,key_mlbam,key_retro,key_bbref,key_fangraphs,mlb_played_first,mlb_played_last\n"
+            "p1,unused,minor,player,999999,,,,,\n",
+        )
+        archive.writestr(
+            "register-master/data/people-1.csv",
+            "key_person,extra_col,name_last,name_first,key_mlbam,key_retro,key_bbref,key_fangraphs,mlb_played_first,mlb_played_last\n"
+            "p2,unused,trout,mike,545361,troum001,troutmi01,10155,2011,2026\n"
+            "p3,unused,nonmlb,guy,888888,,,,,\n",
+        )
+
+    mock_http = MagicMock()
+    mock_http.get_bytes = AsyncMock(return_value=buffer.getvalue())
+    client = BaseballClient(http=mock_http, cache=FileCacheAdapter(tmp_path))
+
+    df = await client.lookup.chadwick_register()
+
+    assert df.height == 1
+    assert df["name_last"].to_list() == ["trout"]
+    cached_parquet = tmp_path / "compiled-datasets" / "chadwick-register" / "people.parquet"
+    cached_df = pl.read_parquet(cached_parquet)
+    assert cached_df.height == 1
+    assert "extra_col" not in cached_df.columns
+    assert "key_person" not in cached_df.columns
+
+
+@pytest.mark.asyncio
+async def test_chadwick_register_handles_shard_missing_optional_columns(tmp_path: Path) -> None:
+    csv_text = "name_last,name_first,key_mlbam,key_retro,key_bbref,mlb_played_first\ntrout,mike,545361,troum001,troutmi01,2011\n"
+    mock_http = MagicMock()
+    mock_http.get_bytes = AsyncMock(return_value=_register_zip(csv_text))
+    client = BaseballClient(http=mock_http, cache=FileCacheAdapter(tmp_path))
+
+    df = await client.lookup.chadwick_register()
+
+    assert df.height == 1
+    assert df["key_fangraphs"].to_list() == [-1]
+    assert df["mlb_played_last"].to_list() == [None]
+
+
+@pytest.mark.asyncio
 @patch("polars_baseball.lookup.LookupClient.get_lookup_table", new_callable=AsyncMock)
 async def test_playerid_lookup_exact(mock_get_table: AsyncMock, mock_player_table: pl.DataFrame) -> None:
     mock_get_table.return_value = mock_player_table
