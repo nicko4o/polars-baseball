@@ -291,3 +291,206 @@ async def test_single_game_parameter_validation() -> None:
 
     with pytest.raises(InvalidParameterError, match="game_pk must be an integer or integer string"):
         await client.savant.single_game("invalid")
+
+
+def _build_statcast_csv(
+    rows: list[tuple[str, int, int, int]], *, extra_col: tuple[str, list[str]] | None = None
+) -> str:
+    header = "game_date,game_pk,at_bat_number,pitch_number"
+    if extra_col is not None:
+        header = f"{header},{extra_col[0]}"
+    lines = [header]
+    for idx, (game_date, game_pk, ab, pitch) in enumerate(rows):
+        line = f"{game_date},{game_pk},{ab},{pitch}"
+        if extra_col is not None:
+            line = f"{line},{extra_col[1][idx]}"
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+def _make_dated_http_mock(
+    per_day_rows: dict[str, list[tuple[str, int, int, int]]],
+    row_limit: int,
+) -> tuple[AsyncMock, list[tuple[str, str]]]:
+    """Simulate Baseball Savant truncating any response at *row_limit* rows."""
+    requested_windows: list[tuple[str, str]] = []
+
+    async def _get_text(url: str, params: dict[str, str] | None = None, **kwargs: object) -> str:
+        assert params is not None
+        start = params["game_date_gt"]
+        end = params["game_date_lt"]
+        requested_windows.append((start, end))
+        rows = [row for day in sorted(per_day_rows) if start <= day <= end for row in per_day_rows[day]]
+        return _build_statcast_csv(rows[:row_limit])
+
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text = AsyncMock(side_effect=_get_text)
+    return mock_http, requested_windows
+
+
+@pytest.mark.asyncio
+async def test_statcast_bisects_chunk_at_row_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("polars_baseball._savant._statcast.STATCAST_ROW_LIMIT", 4)
+    per_day = {
+        "2024-04-01": [("2024-04-01", 1, 1, 1)],
+        "2024-04-02": [("2024-04-02", 2, 1, 1)],
+        "2024-04-03": [("2024-04-03", 3, 1, 1)],
+        "2024-04-04": [("2024-04-04", 4, 1, 1)],
+        "2024-04-05": [("2024-04-05", 5, 1, 1)],
+    }
+    mock_http, windows = _make_dated_http_mock(per_day, row_limit=4)
+    client = BaseballClient.with_null_cache(http=mock_http)
+
+    df = await client.savant.statcast("2024-04-01", "2024-04-05", verbose=False)
+
+    assert df.height == 5
+    assert sorted(df["game_date"].to_list()) == sorted(per_day.keys())
+    assert windows == [
+        ("2024-04-01", "2024-04-05"),
+        ("2024-04-01", "2024-04-03"),
+        ("2024-04-04", "2024-04-05"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_statcast_bisects_recursively_multi_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("polars_baseball._savant._statcast.STATCAST_ROW_LIMIT", 3)
+    per_day = {
+        "2024-04-01": [("2024-04-01", 1, 1, 1), ("2024-04-01", 1, 1, 2)],
+        "2024-04-02": [("2024-04-02", 2, 1, 1), ("2024-04-02", 2, 1, 2)],
+        "2024-04-03": [("2024-04-03", 3, 1, 1)],
+        "2024-04-04": [("2024-04-04", 4, 1, 1)],
+        "2024-04-05": [("2024-04-05", 5, 1, 1)],
+    }
+    mock_http, windows = _make_dated_http_mock(per_day, row_limit=3)
+    client = BaseballClient.with_null_cache(http=mock_http)
+
+    df = await client.savant.statcast("2024-04-01", "2024-04-05", verbose=False)
+
+    assert df.height == 7
+    assert ("2024-04-01", "2024-04-01") in windows
+    assert ("2024-04-02", "2024-04-02") in windows
+
+
+@pytest.mark.asyncio
+async def test_statcast_bisects_two_day_window_without_off_by_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("polars_baseball._savant._statcast.STATCAST_ROW_LIMIT", 3)
+    per_day = {
+        "2024-04-01": [("2024-04-01", 1, 1, 1), ("2024-04-01", 1, 1, 2)],
+        "2024-04-02": [("2024-04-02", 2, 1, 1), ("2024-04-02", 2, 1, 2)],
+    }
+    mock_http, windows = _make_dated_http_mock(per_day, row_limit=3)
+    client = BaseballClient.with_null_cache(http=mock_http)
+
+    df = await client.savant.statcast("2024-04-01", "2024-04-02", verbose=False)
+
+    assert df.height == 4
+    assert windows == [
+        ("2024-04-01", "2024-04-02"),
+        ("2024-04-01", "2024-04-01"),
+        ("2024-04-02", "2024-04-02"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_statcast_single_day_at_row_limit_warns_and_stops(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr("polars_baseball._savant._statcast.STATCAST_ROW_LIMIT", 2)
+    per_day = {
+        "2024-04-01": [("2024-04-01", 1, 1, 1), ("2024-04-01", 1, 1, 2), ("2024-04-01", 1, 1, 3)],
+    }
+    mock_http, windows = _make_dated_http_mock(per_day, row_limit=2)
+    client = BaseballClient.with_null_cache(http=mock_http)
+
+    with caplog.at_level("WARNING", logger="polars_baseball._savant._statcast"):
+        df = await client.savant.statcast("2024-04-01", "2024-04-01", verbose=False)
+
+    assert df.height == 2
+    assert windows == [("2024-04-01", "2024-04-01")]
+    assert any("2024-04-01" in rec.message for rec in caplog.records)
+
+
+@pytest.mark.asyncio
+async def test_statcast_below_row_limit_does_not_bisect(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("polars_baseball._savant._statcast.STATCAST_ROW_LIMIT", 4)
+    per_day = {
+        "2024-04-01": [("2024-04-01", 1, 1, 1)],
+        "2024-04-02": [("2024-04-02", 2, 1, 1)],
+        "2024-04-03": [("2024-04-03", 3, 1, 1)],
+    }
+    mock_http, windows = _make_dated_http_mock(per_day, row_limit=4)
+    client = BaseballClient.with_null_cache(http=mock_http)
+
+    df = await client.savant.statcast("2024-04-01", "2024-04-03", verbose=False)
+
+    assert df.height == 3
+    assert windows == [("2024-04-01", "2024-04-03")]
+
+
+@pytest.mark.asyncio
+async def test_statcast_bisection_aligns_schemas_and_handles_empty_half(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("polars_baseball._savant._statcast.STATCAST_ROW_LIMIT", 2)
+
+    async def _get_text(url: str, params: dict[str, str] | None = None, **kwargs: object) -> str:
+        assert params is not None
+        start, end = params["game_date_gt"], params["game_date_lt"]
+        if (start, end) == ("2024-04-01", "2024-04-03"):
+            return _build_statcast_csv(
+                [("2024-04-01", 1, 1, 1), ("2024-04-02", 2, 1, 1)],
+                extra_col=("bat_speed", ["", "72.5"]),
+            )
+        if (start, end) == ("2024-04-01", "2024-04-02"):
+            return _build_statcast_csv(
+                [("2024-04-01", 1, 1, 1), ("2024-04-02", 2, 1, 1)],
+                extra_col=("bat_speed", ["", "72.5"]),
+            )
+        if (start, end) == ("2024-04-01", "2024-04-01"):
+            return _build_statcast_csv([("2024-04-01", 1, 1, 1)], extra_col=("bat_speed", [""]))
+        if (start, end) == ("2024-04-02", "2024-04-02"):
+            return _build_statcast_csv([("2024-04-02", 2, 1, 1)], extra_col=("bat_speed", ["72.5"]))
+        return "game_date,game_pk,at_bat_number,pitch_number,bat_speed\n"
+
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text = AsyncMock(side_effect=_get_text)
+    client = BaseballClient.with_null_cache(http=mock_http)
+
+    df = await client.savant.statcast("2024-04-01", "2024-04-03", verbose=False)
+
+    assert df.height == 2
+    assert df["bat_speed"].dtype == pl.Float64
+    assert df["bat_speed"].to_list() == [72.5, None]
+
+
+@pytest.mark.asyncio
+async def test_statcast_bisection_respects_concurrency_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    monkeypatch.setattr("polars_baseball._savant._statcast.STATCAST_ROW_LIMIT", 3)
+    per_day = {f"2024-04-{day:02d}": [(f"2024-04-{day:02d}", day, 1, 1)] for day in range(1, 16)}
+    active = 0
+    peak = 0
+    lock = asyncio.Lock()
+
+    async def _get_text(url: str, params: dict[str, str] | None = None, **kwargs: object) -> str:
+        nonlocal active, peak
+        assert params is not None
+        async with lock:
+            active += 1
+            peak = max(peak, active)
+        await asyncio.sleep(0.01)
+        start, end = params["game_date_gt"], params["game_date_lt"]
+        rows = [row for day in sorted(per_day) if start <= day <= end for row in per_day[day]]
+        async with lock:
+            active -= 1
+        return _build_statcast_csv(rows[:3])
+
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text = AsyncMock(side_effect=_get_text)
+    client = BaseballClient.with_null_cache(http=mock_http)
+
+    df = await client.savant.statcast("2024-04-01", "2024-04-15", verbose=False, parallel=True, concurrency_limit=2)
+
+    assert df.height == 15
+    assert peak <= 2

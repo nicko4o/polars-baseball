@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed `client.savant.statcast()` and `client.savant.sync_statcast()` silently truncating chunks at Baseball Savant's 25,000-row per-request limit by lowering the default chunk window from 7 days to 5 days and automatically bisecting any chunk that reaches 25,000 rows (users with existing local Statcast partitions can rebuild them with `sync_statcast(..., force_update=True)`).
+
 ## [0.31.1] - 2026-12-07
 
 ### Fixed
