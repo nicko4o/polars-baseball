@@ -3,6 +3,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
+import polars as pl
 import pytest
 
 from polars_baseball._cache import FileCacheAdapter
@@ -178,3 +179,93 @@ async def test_compiled_gateway_rejects_oversized_zip_member(tmp_path: Path, mon
     gateway = CompiledDatasetGateway(ctx)
     with pytest.raises(UpstreamDataCorruptedError, match="exceeds maximum allowed uncompressed size"):
         await gateway.read_table(table)
+
+
+@pytest.mark.asyncio
+async def test_compiled_gateway_projects_requested_columns_with_header_intersection(tmp_path: Path) -> None:
+    mock_http = MagicMock()
+    mock_http.get_bytes = AsyncMock(return_value=_archive("id,name,extra_a,extra_b\n1,Ada,x,y\n"))
+    ctx = BaseballClient(http=mock_http, cache=FileCacheAdapter(tmp_path))
+    table = CompiledTable(
+        dataset="demo",
+        table_name="data/projected",
+        archive_url=ARCHIVE_URL,
+        archive_member="source/data/table.csv",
+        columns=("name", "missing_col"),
+    )
+
+    gateway = CompiledDatasetGateway(ctx)
+    df = await gateway.read_table(table)
+
+    assert df.columns == ["name"]
+    assert df["name"].to_list() == ["Ada"]
+
+
+@pytest.mark.asyncio
+async def test_compiled_gateway_returns_empty_df_when_no_requested_columns_match(tmp_path: Path) -> None:
+    mock_http = MagicMock()
+    mock_http.get_bytes = AsyncMock(return_value=_archive("id,name\n1,Ada\n"))
+    ctx = BaseballClient(http=mock_http, cache=FileCacheAdapter(tmp_path))
+    table = CompiledTable(
+        dataset="demo",
+        table_name="data/empty_proj",
+        archive_url=ARCHIVE_URL,
+        archive_member="source/data/table.csv",
+        columns=("nonexistent_a", "nonexistent_b"),
+    )
+
+    gateway = CompiledDatasetGateway(ctx)
+    df = await gateway.read_table(table)
+
+    assert df.is_empty()
+
+
+@pytest.mark.asyncio
+async def test_compiled_gateway_applies_shard_filter_and_handles_empty_shards(tmp_path: Path) -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("source/data/people-0.csv", "id,name,keep\n1,Minor,0\n")
+        archive.writestr("source/data/people-1.csv", "id,name,keep\n2,Major,1\n3,Other,0\n")
+
+    mock_http = MagicMock()
+    mock_http.get_bytes = AsyncMock(return_value=buffer.getvalue())
+    ctx = BaseballClient(http=mock_http, cache=FileCacheAdapter(tmp_path))
+    table = CompiledTable(
+        dataset="demo",
+        table_name="people_filtered",
+        archive_url=ARCHIVE_URL,
+        archive_member_pattern=r"/people.*\.csv$",
+        columns=("name", "keep"),
+        shard_filter=lambda frame: frame.filter(pl.col("keep") == 1),
+    )
+
+    gateway = CompiledDatasetGateway(ctx)
+    df = await gateway.read_table(table)
+
+    assert df.columns == ["name", "keep"]
+    assert df["name"].to_list() == ["Major"]
+
+
+@pytest.mark.asyncio
+async def test_compiled_gateway_returns_empty_df_when_all_shards_filtered_out(tmp_path: Path) -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("source/data/people-0.csv", "id,keep\n1,0\n")
+        archive.writestr("source/data/people-1.csv", "id,keep\n2,0\n")
+
+    mock_http = MagicMock()
+    mock_http.get_bytes = AsyncMock(return_value=buffer.getvalue())
+    ctx = BaseballClient(http=mock_http, cache=FileCacheAdapter(tmp_path))
+    table = CompiledTable(
+        dataset="demo",
+        table_name="people_all_filtered",
+        archive_url=ARCHIVE_URL,
+        archive_member_pattern=r"/people.*\.csv$",
+        shard_filter=lambda frame: frame.filter(pl.col("keep") == 1),
+    )
+
+    gateway = CompiledDatasetGateway(ctx)
+    df = await gateway.read_table(table)
+
+    assert df.is_empty()
+    assert df.columns == ["id", "keep"]

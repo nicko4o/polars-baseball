@@ -4,6 +4,7 @@ import asyncio
 import io
 import re
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
@@ -49,6 +50,8 @@ class CompiledTable:
             the exact path is unknown.
         quote_char: CSV quote character.
         infer_schema_length: Row count to sample for CSV schema inference.
+        columns: Optional subset of column names to project when reading CSV shards.
+        shard_filter: Optional per-shard DataFrame filter applied before concatenation.
     """
 
     dataset: str
@@ -58,6 +61,8 @@ class CompiledTable:
     archive_member_pattern: str | None = None
     quote_char: str = '"'
     infer_schema_length: int = DEFAULT_CSV_INFER_SCHEMA_LENGTH
+    columns: tuple[str, ...] | None = None
+    shard_filter: Callable[[pl.DataFrame], pl.DataFrame] | None = None
 
     def __post_init__(self) -> None:
         validate_safe_path_component(self.dataset)
@@ -179,21 +184,38 @@ def _read_bounded_zip_member(archive: zipfile.ZipFile, member: str) -> bytes:
     return raw
 
 
+def _read_archive_frames(archive: zipfile.ZipFile, members: list[str], table: CompiledTable) -> list[pl.DataFrame]:
+    frames: list[pl.DataFrame] = []
+    empty_fallback: pl.DataFrame | None = None
+    total_bytes = 0
+    for member in members:
+        raw = _read_bounded_zip_member(archive, member)
+        total_bytes += len(raw)
+        if total_bytes > MAX_ZIP_TOTAL_BYTES:
+            raise UpstreamDataCorruptedError(
+                f"Archive members exceed maximum allowed total uncompressed size ({MAX_ZIP_TOTAL_BYTES} bytes)."
+            )
+        frame = _read_csv_bytes(raw, table)
+        del raw
+        if table.shard_filter is not None and not frame.is_empty():
+            frame = table.shard_filter(frame)
+        if not frame.is_empty() or table.shard_filter is None:
+            frames.append(frame)
+        elif empty_fallback is None and frame.width > 0:
+            empty_fallback = frame
+    if not frames and empty_fallback is not None:
+        return [empty_fallback]
+    return frames
+
+
 def _read_archive_zip_to_df(file_or_bytes: Path | bytes, table: CompiledTable, error_message: str) -> pl.DataFrame:
     try:
         file_like = io.BytesIO(file_or_bytes) if isinstance(file_or_bytes, bytes) else file_or_bytes
         with zipfile.ZipFile(file_like) as archive:
             members = _resolve_archive_members(archive, table)
-            frames: list[pl.DataFrame] = []
-            total_bytes = 0
-            for member in members:
-                raw = _read_bounded_zip_member(archive, member)
-                total_bytes += len(raw)
-                if total_bytes > MAX_ZIP_TOTAL_BYTES:
-                    raise UpstreamDataCorruptedError(
-                        f"Archive members exceed maximum allowed total uncompressed size ({MAX_ZIP_TOTAL_BYTES} bytes)."
-                    )
-                frames.append(_read_csv_bytes(raw, table))
+            frames = _read_archive_frames(archive, members, table)
+        if not frames:
+            return pl.DataFrame()
         if len(frames) == 1:
             return frames[0]
         return pl.concat(frames, how="diagonal_relaxed")
@@ -216,9 +238,20 @@ def read_archive_table_bytes(raw_archive: bytes, table: CompiledTable) -> pl.Dat
     return _read_archive_zip_to_df(raw_archive, table, "Bad zip file data")
 
 
+def _resolve_csv_columns(raw: bytes, table: CompiledTable) -> list[str] | None:
+    if table.columns is None:
+        return None
+    available = set(pl.read_csv(raw, n_rows=0, quote_char=table.quote_char).columns)
+    return [col for col in table.columns if col in available]
+
+
 def _read_csv_bytes(raw: bytes, table: CompiledTable) -> pl.DataFrame:
+    selected_columns = _resolve_csv_columns(raw, table)
+    if selected_columns is not None and not selected_columns:
+        return pl.DataFrame()
     return pl.read_csv(
         raw,
+        columns=selected_columns,
         quote_char=table.quote_char,
         infer_schema_length=table.infer_schema_length,
         null_values=[""],
