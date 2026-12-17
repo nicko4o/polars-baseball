@@ -91,7 +91,22 @@ async def get_statcast() -> dict[str, int]:
 
 ## 效能基準測試 (Benchmark)
 
+以下為 `polars-baseball 0.31.2`（`polars 1.42.1`）與 `pybaseball 2.2.7` 在 Python 3.11.15（Linux x86_64）執行 3 次取中位數之實測對比：
+
+| Scenario | Rows | polars-baseball Time | pybaseball Time | Speedup | polars-baseball Peak RSS (Δ) | pybaseball Peak RSS (Δ) | polars-baseball DF | pybaseball DF |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Statcast 7d (cold) | 26,073 | 2.63s | 2.53s | **0.96x** | 267.2 MiB (+204.5) | 493.8 MiB (+289.4) | 21.2 MiB | 28.8 MiB |
+| Statcast 7d (warm cache) | 26,073 | 0.04s | 0.15s | **4.19x** | 176.4 MiB (+114.0) | 421.0 MiB (+216.5) | 21.2 MiB | 28.8 MiB |
+| Statcast 14d (cold) | 53,646 | 5.28s | 5.05s | **0.96x** | 400.5 MiB (+338.0) | 818.5 MiB (+614.2) | 43.7 MiB | 59.3 MiB |
+| Statcast Batter 2024 (Ohtani) | 2,914 | 0.40s | 0.34s | **0.85x** | 150.9 MiB (+88.2) | 226.9 MiB (+22.4) | 2.4 MiB | 2.9 MiB |
+| Chadwick Register (full) | 26,185 | 5.32s | 6.68s | **1.26x** | 166.7 MiB (+104.2) | 615.6 MiB (+411.3) | 1.5 MiB | 2.3 MiB |
+
+冷啟動抓取時間主要受限於 Baseball Savant 上游網路回應；在記憶體與快取表現上，`polars-baseball` 於多日 Statcast 與 Chadwick Register 情境可降低 46%–73% 峰值 OS 記憶體（Peak RSS），本機 Parquet 熱快取讀取速度則快 4.2 倍。
+
+重現上述對比或執行內部效能回歸測試：
+
 ```bash
+uv run --with pybaseball python benchmarks/compare_pybaseball.py --runs 3
 python -m benchmarks run list
 python -m benchmarks run statcast_7day_cold [--baseline] [--fail-if-regression]
 ```
