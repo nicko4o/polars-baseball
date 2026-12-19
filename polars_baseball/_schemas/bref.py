@@ -8,7 +8,9 @@ import polars as pl
 from polars_baseball.exceptions import UpstreamParseError
 
 # Single Source of Truth for BRef Null Tokens
-BREF_NULL_VALUES: Final[frozenset[str]] = frozenset({"---%", "---", "", "None", "nan", "none", "null"})
+BREF_NULL_VALUES: Final[frozenset[str]] = frozenset(
+    {"---%", "---", "", "None", "NONE", "none", "NaN", "NAN", "nan", "NULL", "null"}
+)
 
 # Single Source of Truth for BRef Column Static Types
 _INT_COLUMNS: Final[frozenset[str]] = frozenset(

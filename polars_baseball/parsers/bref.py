@@ -1,5 +1,6 @@
 import io
 import logging
+from collections.abc import Iterable
 from typing import cast
 
 import lxml.etree
@@ -23,6 +24,29 @@ _MLBID_COLUMN: str = "mlbID"
 _MAX_TABLE_COLSPAN: int = 64
 
 
+def _element_text(el: _Element) -> str:
+    if len(el) == 0:
+        return el.text.strip() if el.text else ""
+    return "".join(cast(Iterable[str], el.itertext())).strip()
+
+
+def _extract_row_cells(tr: _Element) -> tuple[list[str], str]:
+    cells: list[str] = []
+    mlb_id = ""
+    for child in tr:
+        tag = child.tag
+        if tag != "td" and tag != "th":
+            continue
+        if not mlb_id:
+            for anchor in child.iter("a"):
+                href = anchor.get("href")
+                if href and _MLB_ID_PARAM in href:
+                    mlb_id = href.rsplit(_MLB_ID_PARAM, 1)[-1]
+                    break
+        cells.append(_element_text(child))
+    return cells, mlb_id
+
+
 class BRefHTMLParser(BaseParser):
     """Parse Baseball Reference standard HTML stat tables into DataFrames.
 
@@ -35,15 +59,6 @@ class BRefHTMLParser(BaseParser):
         return self._to_dataframe(raw)
 
     @staticmethod
-    def _parse_val(text: str | None) -> str | None:
-        if text is None:
-            return None
-        text = text.strip()
-        if text == "" or text.lower() in ("nan", "none", "null") or text in ("---", "---%"):
-            return None
-        return text
-
-    @staticmethod
     def _clean_dataframe(df: pl.DataFrame) -> pl.DataFrame:
         return sanitize_and_coerce_bref(df)
 
@@ -51,71 +66,67 @@ class BRefHTMLParser(BaseParser):
     def _parse_table_elements(table_el: _Element) -> tuple[list[str], list[_Element]]:
         thead = table_el.find(".//thead")
         if thead is not None:
-            th_elements = cast(list[_Element], thead.xpath(".//tr[last()]//th"))
+            header_rows = thead.findall(".//tr")
+            th_elements = header_rows[-1].findall(".//th") if header_rows else []
         else:
-            th_elements = cast(list[_Element], table_el.xpath("(.//tr)[1]//th"))
-        headings = ["".join(str(x) for x in th.itertext()).strip() for th in th_elements]
-        tr_elements = cast(list[_Element], table_el.xpath(".//tbody//tr"))
-        if not tr_elements:
-            tr_elements = cast(list[_Element], table_el.xpath(".//tr"))[1:]
+            first_tr = table_el.find(".//tr")
+            th_elements = first_tr.findall(".//th") if first_tr is not None else []
+        headings = [_element_text(th) for th in th_elements]
+        tbody = table_el.find(".//tbody")
+        tr_elements = tbody.findall(".//tr") if tbody is not None else table_el.findall(".//tr")[1:]
         return headings, tr_elements
 
     @staticmethod
-    def _extract_mlb_id(tr: _Element) -> str | None:
-        """Extract the MLB player ID from an anchor href containing _MLB_ID_PARAM.
-
-        The href format is: /players/...?mlb_ID=<numeric_id>
-        Returns None when no matching anchor is found in the row.
-        """
-        for a in cast(list[_Element], tr.xpath(".//a")):
-            href = a.get("href")
-            if href and _MLB_ID_PARAM in href:
-                return href.split(_MLB_ID_PARAM)[-1]
-        return None
-
-    @staticmethod
-    def _to_dataframe(html: str) -> pl.DataFrame:
+    def parse_tree(tree: _Element) -> pl.DataFrame:
         try:
-            tree = lxml.etree.HTML(html)
-            if tree is None:
+            table = tree.find(".//table")
+            if table is None:
                 return pl.DataFrame()
-
-            tables = cast(list[_Element], tree.xpath("//table"))
-            if not tables:
-                return pl.DataFrame()
-            table = tables[0]
 
             headings, tr_elements = BRefHTMLParser._parse_table_elements(table)
             drop_first = False
             if headings and headings[0] in ("", "#", "Rk"):
                 drop_first = True
                 headings = headings[1:]
-            # Append the mlbID column using the named constant.
             headings.append(_MLBID_COLUMN)
 
             valid_indices = [(i, h) for i, h in enumerate(headings) if h != ""]
-            col_data: dict[str, list[str | None]] = {h: [] for _, h in valid_indices}
+            col_lists: list[list[str | None]] = [[] for _ in valid_indices]
+            num_valid = len(valid_indices)
             has_rows = False
             for tr in tr_elements:
-                cell_elements = cast(list[_Element], tr.xpath("./th | ./td"))
-                if not cell_elements:
+                cells, mlb_id = _extract_row_cells(tr)
+                if not cells:
                     continue
-                cells = ["".join(str(x) for x in c.itertext()).strip() for c in cell_elements]
-                if drop_first and cells:
+                if drop_first:
                     cells = cells[1:]
-                cells.append(BRefHTMLParser._extract_mlb_id(tr) or "")
+                cells.append(mlb_id)
 
                 has_rows = True
-                for i, h in valid_indices:
-                    val = cells[i] if i < len(cells) else None
-                    col_data[h].append(BRefHTMLParser._parse_val(val))
+                n_cells = len(cells)
+                for pos in range(num_valid):
+                    idx = valid_indices[pos][0]
+                    val = cells[idx] if idx < n_cells else None
+                    col_lists[pos].append(val if val else None)
 
-            df = pl.DataFrame(col_data) if has_rows else pl.DataFrame()
-            return BRefHTMLParser._clean_dataframe(df)
+            if not has_rows:
+                return BRefHTMLParser._clean_dataframe(pl.DataFrame())
+            col_data = {valid_indices[pos][1]: col_lists[pos] for pos in range(num_valid)}
+            return BRefHTMLParser._clean_dataframe(pl.DataFrame(col_data))
         except UpstreamParseError:
             raise
         except (lxml.etree.Error, pl.exceptions.ComputeError, pl.exceptions.ShapeError, ValueError) as e:
             raise UpstreamStructureChangedError(f"Failed to parse Baseball Reference HTML table: {e}") from e
+
+    @staticmethod
+    def _to_dataframe(html: str) -> pl.DataFrame:
+        try:
+            tree = lxml.etree.HTML(html)
+        except lxml.etree.Error as e:
+            raise UpstreamStructureChangedError(f"Failed to parse Baseball Reference HTML table: {e}") from e
+        if tree is None:
+            return pl.DataFrame()
+        return BRefHTMLParser.parse_tree(tree)
 
 
 def _extract_bref_csv_table(table: _Element) -> pl.DataFrame:
@@ -124,11 +135,8 @@ def _extract_bref_csv_table(table: _Element) -> pl.DataFrame:
     buf = io.StringIO()
     writer = csv.writer(buf)
     has_rows = False
-    tr_elements = cast(list[_Element], table.xpath(".//tr"))
-    for tr in tr_elements:
-        cells = [
-            "".join(str(x) for x in cell.itertext()).strip() for cell in cast(list[_Element], tr.xpath("./td | ./th"))
-        ]
+    for tr in table.findall(".//tr"):
+        cells = [_element_text(child) for child in tr if child.tag in ("td", "th")]
         if not cells:
             continue
         if len(cells) == 1 and "," in cells[0]:
@@ -147,33 +155,33 @@ def _extract_bref_csv_table(table: _Element) -> pl.DataFrame:
 
 
 def _extract_bref_csv_div(div: _Element) -> pl.DataFrame:
-    text = "".join(str(x) for x in div.itertext()).strip()
+    text = _element_text(div)
     if not text:
         return pl.DataFrame()
     return pl.read_csv(io.StringIO(text), null_values="NULL")
 
 
-def _try_parse_bref_csv_export(html: str) -> pl.DataFrame:
+def _try_parse_bref_csv_export(html: str, tree: _Element | None = None) -> tuple[pl.DataFrame, _Element | None]:
     if not ("csv_" in html or 'class="csv"' in html):
-        return pl.DataFrame()
+        return pl.DataFrame(), tree
 
     try:
-        tree = lxml.etree.HTML(html)
-        if tree is None:
-            return pl.DataFrame()
+        parsed_tree = tree if tree is not None else lxml.etree.HTML(html)
+        if parsed_tree is None:
+            return pl.DataFrame(), None
 
-        csv_tables = cast(list[_Element], tree.xpath("//table[starts-with(@id, 'csv_')]"))
+        csv_tables = cast(list[_Element], parsed_tree.xpath("//table[starts-with(@id, 'csv_')]"))
         if csv_tables:
-            return _extract_bref_csv_table(csv_tables[0])
+            return _extract_bref_csv_table(csv_tables[0]), parsed_tree
 
-        csv_divs = cast(list[_Element], tree.xpath("//div[@class='csv']"))
+        csv_divs = cast(list[_Element], parsed_tree.xpath("//div[@class='csv']"))
         if csv_divs:
-            return _extract_bref_csv_div(csv_divs[0])
+            return _extract_bref_csv_div(csv_divs[0]), parsed_tree
 
-        return pl.DataFrame()
+        return pl.DataFrame(), parsed_tree
     except (lxml.etree.ParserError, pl.exceptions.PolarsError) as exc:
         logger.debug("BRef embedded CSV export parse failed; falling back: %s", exc)
-        return pl.DataFrame()
+        return pl.DataFrame(), tree
 
 
 def parse_bref_dataset(raw: str | bytes) -> pl.DataFrame:
@@ -200,13 +208,15 @@ def parse_bref_dataset(raw: str | bytes) -> pl.DataFrame:
         except (pl.exceptions.PolarsError, UnicodeDecodeError) as exc:
             logger.debug("Plain text not parseable as CSV, continuing fallback: %s", exc)
 
-    # 1. Embedded CSV export
-    df_export = _try_parse_bref_csv_export(raw_text)
+    # 1. Embedded CSV export (reuses parsed DOM tree for step 2 if no export table is found)
+    df_export, parsed_tree = _try_parse_bref_csv_export(raw_text)
     if not df_export.is_empty():
         return df_export
 
     # 2. Standard HTML DOM table
     if "<table" in raw_text or "stats_table" in raw_text:
+        if parsed_tree is not None:
+            return BRefHTMLParser.parse_tree(parsed_tree)
         return BRefHTMLParser().parse(raw_text)
 
     if is_markup:
