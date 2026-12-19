@@ -115,3 +115,25 @@ def test_parse_ragged_rows_with_subheaders() -> None:
     assert "G" in df.columns
     assert "HR" in df.columns
     assert "mlbID" in df.columns
+
+
+def test_parse_multiple_tbody_and_mixed_case_null_tokens() -> None:
+    """BRefHTMLParser must collect rows across all <tbody> sections and sanitize mixed-case null tokens."""
+    html = """\
+<html><body>
+<table>
+  <thead><tr><th>Player</th><th>HR</th><th>BA</th></tr></thead>
+  <tbody>
+    <tr><td>Player A</td><td>Null</td><td>.300</td></tr>
+  </tbody>
+  <tbody>
+    <tr><td>Player B</td><td>15</td><td>Nan</td></tr>
+  </tbody>
+</table>
+</body></html>
+"""
+    df = BRefHTMLParser().parse(html)
+    assert df.height == 2
+    assert df["Player"].to_list() == ["Player A", "Player B"]
+    assert df["HR"].to_list() == [None, 15]
+    assert df["BA"].to_list() == [0.3, None]

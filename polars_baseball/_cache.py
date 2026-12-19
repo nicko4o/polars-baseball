@@ -215,7 +215,7 @@ class _RWLock:
         self._writers_waiting = 0
 
     @contextlib.contextmanager
-    def read_lock(self) -> Iterator[None]:
+    def shared_lock(self) -> Iterator[None]:
         with self._cond:
             while self._writer or self._writers_waiting > 0:
                 self._cond.wait()
@@ -229,7 +229,7 @@ class _RWLock:
                     self._cond.notify_all()
 
     @contextlib.contextmanager
-    def write_lock(self) -> Iterator[None]:
+    def exclusive_lock(self) -> Iterator[None]:
         with self._cond:
             self._writers_waiting += 1
             try:
@@ -311,7 +311,7 @@ class FileCacheAdapter(CacheAdapter):
     def set(self, key: str, value: pl.DataFrame) -> None:
         if self._disabled:
             return
-        with self._clear_lock.read_lock(), self._lock_for(key):
+        with self._clear_lock.shared_lock(), self._lock_for(key):
             if not self._ensure_cache_dir():
                 return
             _write_cached_file(self._get_path(key), value)
@@ -324,7 +324,7 @@ class FileCacheAdapter(CacheAdapter):
     def set_raw(self, key: str, value: bytes | str) -> None:
         if self._disabled:
             return
-        with self._clear_lock.read_lock(), self._lock_for(key):
+        with self._clear_lock.shared_lock(), self._lock_for(key):
             if not self._ensure_cache_dir():
                 return
             _write_cached_raw_file(self._get_raw_path(key), value)
@@ -332,7 +332,7 @@ class FileCacheAdapter(CacheAdapter):
     def clear(self) -> None:
         if self._disabled:
             return
-        with self._clear_lock.write_lock():
+        with self._clear_lock.exclusive_lock():
             _clear_cache_dir(self._cache_dir)
             with self._meta_lock:
                 self._dir_ready = False

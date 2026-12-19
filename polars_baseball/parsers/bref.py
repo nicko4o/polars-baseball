@@ -72,8 +72,7 @@ class BRefHTMLParser(BaseParser):
             first_tr = table_el.find(".//tr")
             th_elements = first_tr.findall(".//th") if first_tr is not None else []
         headings = [_element_text(th) for th in th_elements]
-        tbody = table_el.find(".//tbody")
-        tr_elements = tbody.findall(".//tr") if tbody is not None else table_el.findall(".//tr")[1:]
+        tr_elements = table_el.findall(".//tbody//tr") or table_el.findall(".//tr")[1:]
         return headings, tr_elements
 
     @staticmethod
@@ -161,12 +160,13 @@ def _extract_bref_csv_div(div: _Element) -> pl.DataFrame:
     return pl.read_csv(io.StringIO(text), null_values="NULL")
 
 
-def _try_parse_bref_csv_export(html: str, tree: _Element | None = None) -> tuple[pl.DataFrame, _Element | None]:
+def _try_parse_bref_csv_export(html: str) -> tuple[pl.DataFrame, _Element | None]:
     if not ("csv_" in html or 'class="csv"' in html):
-        return pl.DataFrame(), tree
+        return pl.DataFrame(), None
 
+    parsed_tree: _Element | None = None
     try:
-        parsed_tree = tree if tree is not None else lxml.etree.HTML(html)
+        parsed_tree = lxml.etree.HTML(html)
         if parsed_tree is None:
             return pl.DataFrame(), None
 
@@ -181,7 +181,7 @@ def _try_parse_bref_csv_export(html: str, tree: _Element | None = None) -> tuple
         return pl.DataFrame(), parsed_tree
     except (lxml.etree.ParserError, pl.exceptions.PolarsError) as exc:
         logger.debug("BRef embedded CSV export parse failed; falling back: %s", exc)
-        return pl.DataFrame(), tree
+        return pl.DataFrame(), parsed_tree
 
 
 def parse_bref_dataset(raw: str | bytes) -> pl.DataFrame:

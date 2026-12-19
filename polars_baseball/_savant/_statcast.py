@@ -84,6 +84,7 @@ _SORT_COLS = ["game_date", "game_pk", "at_bat_number", "pitch_number"]
 _STATCAST_REQUEST_SEMAPHORE: contextvars.ContextVar[asyncio.Semaphore | None] = contextvars.ContextVar(
     "_STATCAST_REQUEST_SEMAPHORE", default=None
 )
+_STATCAST_PARALLEL: contextvars.ContextVar[bool] = contextvars.ContextVar("_STATCAST_PARALLEL", default=True)
 
 
 def _check_player_id(player_id: int | None) -> int:
@@ -201,10 +202,20 @@ class SavantStatcastMixin:
             return df
 
         mid_dt = start_dt + timedelta(days=(end_dt - start_dt).days // 2)
-        left_df, right_df = await asyncio.gather(
-            self._small_request(start_dt, mid_dt, team),
-            self._small_request(mid_dt + timedelta(days=1), end_dt, team),
-        )
+        if not _STATCAST_PARALLEL.get():
+            left_df = await self._small_request(start_dt, mid_dt, team)
+            right_df = await self._small_request(mid_dt + timedelta(days=1), end_dt, team)
+        else:
+            left_task = asyncio.create_task(self._small_request(start_dt, mid_dt, team))
+            right_task = asyncio.create_task(self._small_request(mid_dt + timedelta(days=1), end_dt, team))
+            try:
+                left_df, right_df = await asyncio.gather(left_task, right_task)
+            except BaseException:
+                for task in (left_task, right_task):
+                    if not task.done():
+                        task.cancel()
+                await asyncio.gather(left_task, right_task, return_exceptions=True)
+                raise
         parts = [part for part in (left_df, right_df) if not part.is_empty()]
         if not parts:
             return pl.DataFrame()
@@ -260,7 +271,8 @@ class SavantStatcastMixin:
         team: str | None,
         verbose: bool,
     ) -> list[pl.DataFrame]:
-        token = _STATCAST_REQUEST_SEMAPHORE.set(asyncio.Semaphore(1))
+        sem_token = _STATCAST_REQUEST_SEMAPHORE.set(asyncio.Semaphore(1))
+        par_token = _STATCAST_PARALLEL.set(False)
         dataframe_list: list[pl.DataFrame] = []
         iterable: Iterable[tuple[date, date]] = date_range
         try:
@@ -272,7 +284,8 @@ class SavantStatcastMixin:
                 dataframe_list.append(await self._small_request(start, end, team))
             return dataframe_list
         finally:
-            _STATCAST_REQUEST_SEMAPHORE.reset(token)
+            _STATCAST_PARALLEL.reset(par_token)
+            _STATCAST_REQUEST_SEMAPHORE.reset(sem_token)
 
     async def statcast(
         self,
