@@ -148,7 +148,9 @@ class PlayerLookupService:
             first_clean = normalize_accents(first_clean) if first_clean else None
             last_column = _NORMALIZED_LAST_COLUMN
             first_column = _NORMALIZED_FIRST_COLUMN
-        matches = get_closest_names(last_clean, first_clean or "", table, last_column, first_column)
+        matches = await asyncio.to_thread(
+            get_closest_names, last_clean, first_clean or "", table, last_column, first_column
+        )
         return _without_normalized_names(matches)
 
     async def search_list(

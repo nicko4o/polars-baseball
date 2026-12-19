@@ -115,16 +115,14 @@ def normalize_statcast_partition(df: pl.DataFrame) -> pl.DataFrame:
     """
     if df.is_empty() and not df.columns:
         return df
-    existing_cols = set(df.columns)
+    schema = df.schema
     exprs: list[pl.Expr] = [
         pl.col(col).cast(STATCAST_CANONICAL_TYPES[col], strict=False)
-        for col in df.columns
-        if col in STATCAST_CANONICAL_TYPES
+        for col, dtype in schema.items()
+        if col in STATCAST_CANONICAL_TYPES and dtype != STATCAST_CANONICAL_TYPES[col]
     ]
     exprs.extend(
-        pl.lit(None, dtype=STATCAST_CANONICAL_TYPES[col]).alias(col)
-        for col in STATCAST_CANONICAL_TYPES
-        if col not in existing_cols
+        pl.lit(None, dtype=dtype).alias(col) for col, dtype in STATCAST_CANONICAL_TYPES.items() if col not in schema
     )
     if not exprs:
         return df

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -8,7 +9,7 @@ import threading
 import time
 import weakref
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from datetime import timedelta
 from pathlib import Path
 from typing import TypeVar
@@ -200,11 +201,57 @@ def _try_read_cached_raw(path: Path, key: str, max_age: timedelta | None = None)
     return _try_read_cached_entry(path, key, lambda p: p.read_bytes(), (OSError,), max_age)
 
 
+class _RWLock:
+    """Minimal writer-preferring reader-writer lock backed by stdlib threading.Condition.
+
+    Allows concurrent per-key writes (shared readers of the directory lifecycle)
+    while serializing directory clear() (exclusive writer) against active writes.
+    """
+
+    def __init__(self) -> None:
+        self._cond = threading.Condition(threading.Lock())
+        self._readers = 0
+        self._writer = False
+        self._writers_waiting = 0
+
+    @contextlib.contextmanager
+    def shared_lock(self) -> Iterator[None]:
+        with self._cond:
+            while self._writer or self._writers_waiting > 0:
+                self._cond.wait()
+            self._readers += 1
+        try:
+            yield
+        finally:
+            with self._cond:
+                self._readers -= 1
+                if self._readers == 0:
+                    self._cond.notify_all()
+
+    @contextlib.contextmanager
+    def exclusive_lock(self) -> Iterator[None]:
+        with self._cond:
+            self._writers_waiting += 1
+            try:
+                while self._writer or self._readers > 0:
+                    self._cond.wait()
+                self._writer = True
+            finally:
+                self._writers_waiting -= 1
+        try:
+            yield
+        finally:
+            with self._cond:
+                self._writer = False
+                self._cond.notify_all()
+
+
 class FileCacheAdapter(CacheAdapter):
     """File-based cache backend that stores DataFrames as Parquet files.
 
     Thread-safe: per-key locks serialize access to individual entries, and
-    a clear lock additionally serializes writes and clear() against each other.
+    a reader-writer clear lock allows concurrent writes to distinct keys
+    while serializing writes against clear().
     """
 
     def __init__(self, cache_dir: Path | None = None) -> None:
@@ -213,7 +260,7 @@ class FileCacheAdapter(CacheAdapter):
         self._dir_ready = False
         self._key_locks: weakref.WeakValueDictionary[str, threading.Lock] = weakref.WeakValueDictionary()
         self._meta_lock = threading.Lock()
-        self._clear_lock = threading.Lock()
+        self._clear_lock = _RWLock()
 
     @property
     def cache_dir(self) -> Path:
@@ -234,14 +281,19 @@ class FileCacheAdapter(CacheAdapter):
             return False
         if self._dir_ready:
             return True
-        try:
-            self._cache_dir.mkdir(parents=True, exist_ok=True)
-        except OSError as e:
-            logger.warning("Failed to create cache directory %s, cache disabled: %s", self._cache_dir, e)
-            self._disabled = True
-            return False
-        self._dir_ready = True
-        return True
+        with self._meta_lock:
+            if self._disabled:
+                return False
+            if self._dir_ready:
+                return True
+            try:
+                self._cache_dir.mkdir(parents=True, exist_ok=True)
+            except OSError as e:
+                logger.warning("Failed to create cache directory %s, cache disabled: %s", self._cache_dir, e)
+                self._disabled = True
+                return False
+            self._dir_ready = True
+            return True
 
     def _lock_for(self, key: str) -> threading.Lock:
         with self._meta_lock:
@@ -259,7 +311,7 @@ class FileCacheAdapter(CacheAdapter):
     def set(self, key: str, value: pl.DataFrame) -> None:
         if self._disabled:
             return
-        with self._clear_lock, self._lock_for(key):
+        with self._clear_lock.shared_lock(), self._lock_for(key):
             if not self._ensure_cache_dir():
                 return
             _write_cached_file(self._get_path(key), value)
@@ -272,7 +324,7 @@ class FileCacheAdapter(CacheAdapter):
     def set_raw(self, key: str, value: bytes | str) -> None:
         if self._disabled:
             return
-        with self._clear_lock, self._lock_for(key):
+        with self._clear_lock.shared_lock(), self._lock_for(key):
             if not self._ensure_cache_dir():
                 return
             _write_cached_raw_file(self._get_raw_path(key), value)
@@ -280,10 +332,10 @@ class FileCacheAdapter(CacheAdapter):
     def clear(self) -> None:
         if self._disabled:
             return
-        with self._clear_lock:
+        with self._clear_lock.exclusive_lock():
             _clear_cache_dir(self._cache_dir)
-            self._dir_ready = False
             with self._meta_lock:
+                self._dir_ready = False
                 self._key_locks.clear()
 
 

@@ -7,8 +7,8 @@ import polars as pl
 
 from polars_baseball.exceptions import UpstreamParseError
 
-# Single Source of Truth for BRef Null Tokens
-BREF_NULL_VALUES: Final[frozenset[str]] = frozenset({"---%", "---", "", "None", "nan", "none", "null"})
+# Single Source of Truth for BRef Null Tokens (lowercase for case-insensitive matching)
+BREF_NULL_VALUES: Final[frozenset[str]] = frozenset({"---%", "---", "", "none", "nan", "null"})
 
 # Single Source of Truth for BRef Column Static Types
 _INT_COLUMNS: Final[frozenset[str]] = frozenset(
@@ -168,12 +168,12 @@ _BREF_NULL_LIST: Final[list[str]] = sorted(BREF_NULL_VALUES)
 
 
 def sanitize_bref_nulls(df: pl.DataFrame) -> pl.DataFrame:
-    """Replace common BRef null tokens with null values in String columns."""
+    """Replace common BRef null tokens (case-insensitive) with null values in String columns."""
     if df.is_empty():
         return df
 
     null_exprs = [
-        pl.when(pl.col(col).is_in(_BREF_NULL_LIST)).then(None).otherwise(pl.col(col)).alias(col)
+        pl.when(pl.col(col).str.to_lowercase().is_in(_BREF_NULL_LIST)).then(None).otherwise(pl.col(col)).alias(col)
         for col, dtype in df.schema.items()
         if dtype == pl.String
     ]

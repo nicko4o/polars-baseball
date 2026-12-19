@@ -39,24 +39,24 @@ async def statcast_single_game(
 
 
 @pytest.fixture
-def mock_statcast_csv() -> str:
+def mock_statcast_csv() -> bytes:
     # Minimal Statcast columns
     return (
-        "game_date,game_pk,at_bat_number,pitch_number,pitch_type,release_speed\n"
-        "2026-06-01,123456,1,1,FF,95.5\n"
-        "2026-06-01,123456,1,2,SL,84.2\n"
+        b"game_date,game_pk,at_bat_number,pitch_number,pitch_type,release_speed\n"
+        b"2026-06-01,123456,1,1,FF,95.5\n"
+        b"2026-06-01,123456,1,2,SL,84.2\n"
     )
 
 
 @pytest.fixture
-def mock_statcast_csv_game2() -> str:
-    return "game_date,game_pk,at_bat_number,pitch_number,pitch_type,release_speed\n2026-06-02,123457,2,1,FF,98.1\n"
+def mock_statcast_csv_game2() -> bytes:
+    return b"game_date,game_pk,at_bat_number,pitch_number,pitch_type,release_speed\n2026-06-02,123457,2,1,FF,98.1\n"
 
 
 @pytest.mark.asyncio
-async def test_statcast_single_game(mock_statcast_csv: str) -> None:
+async def test_statcast_single_game(mock_statcast_csv: bytes) -> None:
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(return_value=mock_statcast_csv)
+    mock_http.get_bytes = AsyncMock(return_value=mock_statcast_csv)
     client = BaseballClient(http=mock_http)
 
     df = await statcast_single_game(123456, client=client)
@@ -71,12 +71,14 @@ async def test_statcast_single_game(mock_statcast_csv: str) -> None:
 async def test_statcast_date_range() -> None:
     mock_http = AsyncMock(spec=HttpClient)
     csv_part1 = (
-        "game_date,game_pk,at_bat_number,pitch_number,pitch_type,release_speed\n"
-        "2026-06-01,123456,1,1,FF,95.5\n"
-        "2026-06-01,123456,1,2,SL,84.2\n"
+        b"game_date,game_pk,at_bat_number,pitch_number,pitch_type,release_speed\n"
+        b"2026-06-01,123456,1,1,FF,95.5\n"
+        b"2026-06-01,123456,1,2,SL,84.2\n"
     )
-    csv_part2 = "game_date,game_pk,at_bat_number,pitch_number,pitch_type,release_speed\n2026-06-08,123457,2,1,FF,98.1\n"
-    mock_http.get_text = AsyncMock(side_effect=[csv_part1, csv_part2])
+    csv_part2 = (
+        b"game_date,game_pk,at_bat_number,pitch_number,pitch_type,release_speed\n2026-06-08,123457,2,1,FF,98.1\n"
+    )
+    mock_http.get_bytes = AsyncMock(side_effect=[csv_part1, csv_part2])
     client = BaseballClient(http=mock_http)
 
     df = await statcast(start_date="2026-06-01", end_date="2026-06-08", verbose=False, client=client)
@@ -90,10 +92,10 @@ async def test_statcast_date_range() -> None:
 
 @pytest.mark.asyncio
 async def test_statcast_accepts_date_parameters(
-    mock_statcast_csv: str,
+    mock_statcast_csv: bytes,
 ) -> None:
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(return_value=mock_statcast_csv)
+    mock_http.get_bytes = AsyncMock(return_value=mock_statcast_csv)
     client = BaseballClient(http=mock_http)
 
     df = await statcast(start_date="2026-06-01", end_date="2026-06-01", verbose=False, client=client)
@@ -102,9 +104,9 @@ async def test_statcast_accepts_date_parameters(
 
 
 @pytest.mark.asyncio
-async def test_statcast_player_lookups(mock_statcast_csv: str) -> None:
+async def test_statcast_player_lookups(mock_statcast_csv: bytes) -> None:
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(return_value=mock_statcast_csv)
+    mock_http.get_bytes = AsyncMock(return_value=mock_statcast_csv)
     client = BaseballClient(http=mock_http)
 
     df_bat = await statcast_batter(start_date="2026-06-01", end_date="2026-06-01", player_id=123456, client=client)
@@ -124,7 +126,7 @@ async def test_statcast_player_lookups(mock_statcast_csv: str) -> None:
 @pytest.mark.asyncio
 async def test_statcast_single_game_empty_returns_dataframe() -> None:
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(return_value="game_date,game_pk,pitch_type\n")
+    mock_http.get_bytes = AsyncMock(return_value=b"game_date,game_pk,pitch_type\n")
     client = BaseballClient(http=mock_http)
 
     result = await statcast_single_game(999999, client=client)
@@ -136,7 +138,7 @@ async def test_statcast_single_game_empty_returns_dataframe() -> None:
 @pytest.mark.asyncio
 async def test_statcast_single_game_no_response_raises() -> None:
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(return_value="")
+    mock_http.get_bytes = AsyncMock(return_value=b"")
 
     with pytest.raises(UpstreamUnavailableError):
         await statcast_single_game(999999, client=BaseballClient(http=mock_http))
@@ -201,10 +203,10 @@ def test_align_schemas() -> None:
 async def test_statcast_concat_path_with_schema_alignment() -> None:
     mock_http = AsyncMock(spec=HttpClient)
 
-    csv_part1 = "game_date,game_pk,bat_speed,miss_distance\n2026-06-01,123456,70.5,1.2\n2026-06-02,123457,72.3,2.1\n"
-    csv_part2 = "game_date,game_pk,bat_speed,miss_distance\n2026-06-08,123458,,\n"
+    csv_part1 = b"game_date,game_pk,bat_speed,miss_distance\n2026-06-01,123456,70.5,1.2\n2026-06-02,123457,72.3,2.1\n"
+    csv_part2 = b"game_date,game_pk,bat_speed,miss_distance\n2026-06-08,123458,,\n"
 
-    mock_http.get_text = AsyncMock(side_effect=[csv_part1, csv_part2])
+    mock_http.get_bytes = AsyncMock(side_effect=[csv_part1, csv_part2])
     client = BaseballClient(http=mock_http)
 
     df = await statcast(start_date="2026-06-01", end_date="2026-06-08", verbose=False, client=client)
@@ -315,16 +317,16 @@ def _make_dated_http_mock(
     """Simulate Baseball Savant truncating any response at *row_limit* rows."""
     requested_windows: list[tuple[str, str]] = []
 
-    async def _get_text(url: str, params: dict[str, str] | None = None, **kwargs: object) -> str:
+    async def _get_bytes(url: str, params: dict[str, str] | None = None, **kwargs: object) -> bytes:
         assert params is not None
         start = params["game_date_gt"]
         end = params["game_date_lt"]
         requested_windows.append((start, end))
         rows = [row for day in sorted(per_day_rows) if start <= day <= end for row in per_day_rows[day]]
-        return _build_statcast_csv(rows[:row_limit])
+        return _build_statcast_csv(rows[:row_limit]).encode("utf-8")
 
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(side_effect=_get_text)
+    mock_http.get_bytes = AsyncMock(side_effect=_get_bytes)
     return mock_http, requested_windows
 
 
@@ -345,11 +347,12 @@ async def test_statcast_bisects_chunk_at_row_limit(monkeypatch: pytest.MonkeyPat
 
     assert df.height == 5
     assert sorted(df["game_date"].to_list()) == sorted(per_day.keys())
-    assert windows == [
-        ("2024-04-01", "2024-04-05"),
+    assert windows[0] == ("2024-04-01", "2024-04-05")
+    assert len(windows) == 3
+    assert set(windows[1:]) == {
         ("2024-04-01", "2024-04-03"),
         ("2024-04-04", "2024-04-05"),
-    ]
+    }
 
 
 @pytest.mark.asyncio
@@ -385,11 +388,12 @@ async def test_statcast_bisects_two_day_window_without_off_by_one(monkeypatch: p
     df = await client.savant.statcast("2024-04-01", "2024-04-02", verbose=False)
 
     assert df.height == 4
-    assert windows == [
-        ("2024-04-01", "2024-04-02"),
+    assert windows[0] == ("2024-04-01", "2024-04-02")
+    assert len(windows) == 3
+    assert set(windows[1:]) == {
         ("2024-04-01", "2024-04-01"),
         ("2024-04-02", "2024-04-02"),
-    ]
+    }
 
 
 @pytest.mark.asyncio
@@ -433,27 +437,27 @@ async def test_statcast_below_row_limit_does_not_bisect(monkeypatch: pytest.Monk
 async def test_statcast_bisection_aligns_schemas_and_handles_empty_half(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("polars_baseball._savant._statcast.STATCAST_ROW_LIMIT", 2)
 
-    async def _get_text(url: str, params: dict[str, str] | None = None, **kwargs: object) -> str:
+    async def _get_bytes(url: str, params: dict[str, str] | None = None, **kwargs: object) -> bytes:
         assert params is not None
         start, end = params["game_date_gt"], params["game_date_lt"]
         if (start, end) == ("2024-04-01", "2024-04-03"):
             return _build_statcast_csv(
                 [("2024-04-01", 1, 1, 1), ("2024-04-02", 2, 1, 1)],
                 extra_col=("bat_speed", ["", "72.5"]),
-            )
+            ).encode("utf-8")
         if (start, end) == ("2024-04-01", "2024-04-02"):
             return _build_statcast_csv(
                 [("2024-04-01", 1, 1, 1), ("2024-04-02", 2, 1, 1)],
                 extra_col=("bat_speed", ["", "72.5"]),
-            )
+            ).encode("utf-8")
         if (start, end) == ("2024-04-01", "2024-04-01"):
-            return _build_statcast_csv([("2024-04-01", 1, 1, 1)], extra_col=("bat_speed", [""]))
+            return _build_statcast_csv([("2024-04-01", 1, 1, 1)], extra_col=("bat_speed", [""])).encode("utf-8")
         if (start, end) == ("2024-04-02", "2024-04-02"):
-            return _build_statcast_csv([("2024-04-02", 2, 1, 1)], extra_col=("bat_speed", ["72.5"]))
-        return "game_date,game_pk,at_bat_number,pitch_number,bat_speed\n"
+            return _build_statcast_csv([("2024-04-02", 2, 1, 1)], extra_col=("bat_speed", ["72.5"])).encode("utf-8")
+        return b"game_date,game_pk,at_bat_number,pitch_number,bat_speed\n"
 
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(side_effect=_get_text)
+    mock_http.get_bytes = AsyncMock(side_effect=_get_bytes)
     client = BaseballClient.with_null_cache(http=mock_http)
 
     df = await client.savant.statcast("2024-04-01", "2024-04-03", verbose=False)
@@ -473,7 +477,7 @@ async def test_statcast_bisection_respects_concurrency_limit(monkeypatch: pytest
     peak = 0
     lock = asyncio.Lock()
 
-    async def _get_text(url: str, params: dict[str, str] | None = None, **kwargs: object) -> str:
+    async def _get_bytes(url: str, params: dict[str, str] | None = None, **kwargs: object) -> bytes:
         nonlocal active, peak
         assert params is not None
         async with lock:
@@ -484,10 +488,10 @@ async def test_statcast_bisection_respects_concurrency_limit(monkeypatch: pytest
         rows = [row for day in sorted(per_day) if start <= day <= end for row in per_day[day]]
         async with lock:
             active -= 1
-        return _build_statcast_csv(rows[:3])
+        return _build_statcast_csv(rows[:3]).encode("utf-8")
 
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(side_effect=_get_text)
+    mock_http.get_bytes = AsyncMock(side_effect=_get_bytes)
     client = BaseballClient.with_null_cache(http=mock_http)
 
     df = await client.savant.statcast("2024-04-01", "2024-04-15", verbose=False, parallel=True, concurrency_limit=2)

@@ -417,3 +417,32 @@ def test_file_cache_write_failure_logs_warning_without_traceback(
     assert any("Failed to write raw cache entry" in r.message for r in warnings)
     # Ensure exc_info is False/None to avoid traceback log explosion
     assert all(r.exc_info is None for r in warnings)
+
+
+def test_file_cache_adapter_allows_concurrent_writes_to_distinct_keys(tmp_path: Path) -> None:
+    adapter = FileCacheAdapter(cache_dir=tmp_path)
+    barrier = threading.Barrier(2, timeout=2.0)
+    errors: list[Exception] = []
+
+    def _barrier_write(path: Path, value: pl.DataFrame) -> bool:
+        barrier.wait()
+        value.write_parquet(path)
+        return True
+
+    def _worker(key: str) -> None:
+        try:
+            adapter.set(key, pl.DataFrame({"k": [key]}))
+        except (threading.BrokenBarrierError, OSError) as exc:
+            errors.append(exc)
+
+    with patch("polars_baseball._cache._write_cached_file", side_effect=_barrier_write):
+        t1 = threading.Thread(target=_worker, args=("key_a",))
+        t2 = threading.Thread(target=_worker, args=("key_b",))
+        t1.start()
+        t2.start()
+        t1.join(timeout=5.0)
+        t2.join(timeout=5.0)
+
+    assert not errors
+    assert adapter.get("key_a") is not None
+    assert adapter.get("key_b") is not None
