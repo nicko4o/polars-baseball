@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 import io
 import re
 import zipfile
@@ -241,7 +242,11 @@ def read_archive_table_bytes(raw_archive: bytes, table: CompiledTable) -> pl.Dat
 def _resolve_csv_columns(raw: bytes, table: CompiledTable) -> list[str] | None:
     if table.columns is None:
         return None
-    available = set(pl.read_csv(raw, n_rows=0, quote_char=table.quote_char).columns)
+    if not raw:
+        return []
+    nl = raw.find(b"\n")
+    first_line = (raw[:nl] if nl != -1 else raw).rstrip(b"\r").decode("utf-8-sig", errors="replace")
+    available = set(next(csv.reader([first_line], quotechar=table.quote_char), []))
     return [col for col in table.columns if col in available]
 
 
