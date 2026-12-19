@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.3] - 2026-12-19
+
+### Changed
+
+- Improved Statcast data ingestion throughput and reduced peak memory usage by streaming CSV responses as raw bytes, pushing schema overrides directly into Polars CSV parsing, and skipping redundant schema casts during `client.savant.sync_statcast()`.
+- Parallelized multi-year queries in `client.savant.batter()` / `client.savant.pitcher()` and concurrent 25,000-row cap bisection in `client.savant.statcast()`, while respecting `concurrency_limit` and `parallel=False`.
+- Accelerated Baseball Reference HTML table parsing (~2.8x faster) and Chadwick Register loading by reusing parsed DOM trees and reading CSV headers directly.
+- Enabled concurrent file-cache writes across distinct keys and offloaded large response parsing and `client.lookup.player_name_suggestions()` to worker threads to avoid blocking the asyncio event loop.
+
 ## [0.31.2] - 2026-12-18
 
 ### Changed
