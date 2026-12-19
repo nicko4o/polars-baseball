@@ -164,7 +164,7 @@ async def test_statcast_error_row_raises_upstream_parse_error() -> None:
     mock_cache.get_or_fetch = AsyncMock(side_effect=_get_or_fetch)
 
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text.return_value = "error\nsome upstream error message\n"
+    mock_http.get_bytes.return_value = b"error\nsome upstream error message\n"
     client = BaseballClient(http=mock_http, cache=mock_cache)
 
     with pytest.raises(UpstreamParseError):
@@ -208,7 +208,7 @@ async def test_savant_gateway_recovers_from_corrupt_cache_file(tmp_path: Path) -
     corrupt_file.write_text("not a valid parquet content")
 
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text.return_value = "game_date,game_pk\n2026-06-01,123\n"
+    mock_http.get_bytes.return_value = b"game_date,game_pk\n2026-06-01,123\n"
 
     client = BaseballClient(http=mock_http, cache=cache)
     gateway = SavantGateway(client)
@@ -221,7 +221,7 @@ async def test_savant_gateway_recovers_from_corrupt_cache_file(tmp_path: Path) -
 
     assert corrupt_file.exists()
     assert pl.read_parquet(corrupt_file).equals(df)
-    mock_http.get_text.assert_awaited_once()
+    mock_http.get_bytes.assert_awaited_once()
 
 
 def test_validate_and_cast_schema_empty_df_missing_columns() -> None:

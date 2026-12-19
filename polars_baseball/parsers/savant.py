@@ -28,23 +28,34 @@ class SavantCSVParser(BaseParser):
 
     @staticmethod
     def _to_dataframe(csv_data: str | bytes) -> pl.DataFrame:
-        if not csv_data.strip():
+        if not csv_data or csv_data.isspace():
             return pl.DataFrame()
 
         raw_bytes = csv_data if isinstance(csv_data, bytes) else csv_data.encode("utf-8")
-        df = pl.read_csv(
-            raw_bytes,
-            infer_schema_length=DEFAULT_CSV_INFER_SCHEMA_LENGTH,
-            null_values=[""],
-        )
+        try:
+            df = pl.read_csv(
+                raw_bytes,
+                infer_schema_length=DEFAULT_CSV_INFER_SCHEMA_LENGTH,
+                schema_overrides=SAVANT_SCHEMA_OVERRIDES,
+                null_values=[""],
+            )
+        except pl.exceptions.ComputeError:
+            df = pl.read_csv(
+                raw_bytes,
+                infer_schema_length=DEFAULT_CSV_INFER_SCHEMA_LENGTH,
+                null_values=[""],
+            )
 
-        df = df.rename({col: col.strip() for col in df.columns})
+        renames = {col: stripped for col in df.columns if (stripped := col.strip()) != col}
+        if renames:
+            df = df.rename(renames)
 
-        string_cols = [col for col, dtype in df.schema.items() if dtype == pl.String]
+        schema = df.schema
+        string_cols = [col for col, dtype in schema.items() if dtype == pl.String]
         if string_cols:
             df = df.with_columns(pl.col(c).str.strip_chars().alias(c) for c in string_cols)
 
-        active_casts = {k: v for k, v in SAVANT_SCHEMA_OVERRIDES.items() if k in df.columns}
+        active_casts = {k: v for k, v in SAVANT_SCHEMA_OVERRIDES.items() if k in schema and schema[k] != v}
         if active_casts:
             df = df.with_columns(pl.col(k).cast(v, strict=False).alias(k) for k, v in active_casts.items())
 

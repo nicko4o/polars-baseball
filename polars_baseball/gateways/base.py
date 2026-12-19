@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Mapping
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final, TypeVar
 
 import polars as pl
 
@@ -13,6 +14,16 @@ from polars_baseball.exceptions import UpstreamUnavailableError
 
 if TYPE_CHECKING:
     from polars_baseball.client import BaseballClient
+
+PARSER_OFFLOAD_THRESHOLD_BYTES: Final[int] = 64 * 1024
+
+_RawT = TypeVar("_RawT", str, bytes)
+
+
+async def _run_parser(parser: Callable[[_RawT], pl.DataFrame], raw: _RawT) -> pl.DataFrame:
+    if len(raw) >= PARSER_OFFLOAD_THRESHOLD_BYTES:
+        return await asyncio.to_thread(parser, raw)
+    return parser(raw)
 
 
 class BaseGateway:
@@ -45,7 +56,39 @@ class BaseGateway:
             raw_text = await self._client.http.get_text(url, params=params, **kwargs)
             if not raw_text:
                 raise UpstreamUnavailableError(error_msg)
-            return parser(raw_text)
+            return await _run_parser(parser, raw_text)
+
+        if not use_cache:
+            return await _fetch_and_parse()
+
+        return await self._client.cache.get_or_fetch(
+            key,
+            _fetch_and_parse,
+            max_age=max_age,
+            force_update=force_update,
+        )
+
+    async def _fetch_cached_bytes_df(
+        self,
+        url: str,
+        params: Mapping[str, object] | None,
+        parser: Callable[[bytes], pl.DataFrame],
+        *,
+        headers: Mapping[str, str] | None = None,
+        use_cache: bool = True,
+        max_age: timedelta | None = None,
+        force_update: bool = False,
+        error_msg: str = "Upstream service returned empty response.",
+        cache_key: str | None = None,
+    ) -> pl.DataFrame:
+        key = cache_key or generate_cache_key(url, params)
+
+        async def _fetch_and_parse() -> pl.DataFrame:
+            kwargs = {"headers": headers} if headers is not None else {}
+            raw_bytes = await self._client.http.get_bytes(url, params=params, **kwargs)
+            if not raw_bytes:
+                raise UpstreamUnavailableError(error_msg)
+            return await _run_parser(parser, raw_bytes)
 
         if not use_cache:
             return await _fetch_and_parse()

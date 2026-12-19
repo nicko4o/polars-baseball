@@ -38,11 +38,11 @@ class SavantGateway(BaseGateway):
     ) -> pl.DataFrame:
         """Universal loader for Savant datasets (search endpoints, raw CSV)."""
 
-        def _parse(raw: str) -> pl.DataFrame:
+        def _parse(raw: bytes) -> pl.DataFrame:
             self._verify_error_response(raw)
             return self._csv_parser.parse(raw)
 
-        return await self._fetch_cached_df(
+        return await self._fetch_cached_bytes_df(
             url,
             params,
             parser=_parse,

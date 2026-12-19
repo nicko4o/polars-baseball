@@ -11,7 +11,7 @@ from polars_baseball.client import BaseballClient
 @pytest.mark.asyncio
 async def test_statcast_batter_api() -> None:
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(return_value="pitcher,release_speed,pitch_type\n123456,95.5,FF\n")
+    mock_http.get_bytes = AsyncMock(return_value=b"pitcher,release_speed,pitch_type\n123456,95.5,FF\n")
     client = BaseballClient(http=mock_http)
 
     df = await client.savant.batter(start_date="2026-06-01", end_date="2026-06-02", player_id=123456)
@@ -24,7 +24,7 @@ async def test_statcast_batter_api() -> None:
 @pytest.mark.asyncio
 async def test_statcast_pitcher_api() -> None:
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(return_value="pitcher,release_speed,pitch_type\n789012,84.2,SL\n")
+    mock_http.get_bytes = AsyncMock(return_value=b"pitcher,release_speed,pitch_type\n789012,84.2,SL\n")
     client = BaseballClient(http=mock_http)
 
     df = await client.savant.pitcher(start_date="2026-06-01", end_date="2026-06-02", player_id=789012)

@@ -407,14 +407,14 @@ async def test_sync_statcast_bisects_truncated_chunks(tmp_path: Path, monkeypatc
         "2024-04-03": "2024-04-03,3,1,1,2024",
     }
 
-    async def _get_text(url: str, params: dict[str, str] | None = None, **kwargs: object) -> str:
+    async def _get_bytes(url: str, params: dict[str, str] | None = None, **kwargs: object) -> bytes:
         assert params is not None
         start, end = params["game_date_gt"], params["game_date_lt"]
         rows = [row for day, row in sorted(per_day.items()) if start <= day <= end][:2]
-        return "game_date,game_pk,at_bat_number,pitch_number,game_year\n" + "\n".join(rows) + "\n"
+        return ("game_date,game_pk,at_bat_number,pitch_number,game_year\n" + "\n".join(rows) + "\n").encode("utf-8")
 
     mock_http = AsyncMock(spec=HttpClient)
-    mock_http.get_text = AsyncMock(side_effect=_get_text)
+    mock_http.get_bytes = AsyncMock(side_effect=_get_bytes)
     sync_client = BaseballClient.with_file_cache(tmp_path, http=mock_http)
 
     paths = await sync_client.savant.sync_statcast([2024], verbose=False)
