@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
 import time
 from collections.abc import Iterable, Sequence
@@ -80,6 +81,9 @@ _BASE_SC_PARAMS: dict[str, str] = {
 }
 
 _SORT_COLS = ["game_date", "game_pk", "at_bat_number", "pitch_number"]
+_STATCAST_REQUEST_SEMAPHORE: contextvars.ContextVar[asyncio.Semaphore | None] = contextvars.ContextVar(
+    "_STATCAST_REQUEST_SEMAPHORE", default=None
+)
 
 
 def _check_player_id(player_id: int | None) -> int:
@@ -166,6 +170,13 @@ class SavantStatcastMixin:
             "game_date_lt": str(end_dt),
             "team": team if team else "",
         }
+        semaphore = _STATCAST_REQUEST_SEMAPHORE.get()
+        if semaphore is not None:
+            async with semaphore:
+                return await self._gateway.get_dataset(
+                    SAVANT_STATCAST_SEARCH_URL,
+                    params=params,
+                )
         return await self._gateway.get_dataset(
             SAVANT_STATCAST_SEARCH_URL,
             params=params,
@@ -190,8 +201,10 @@ class SavantStatcastMixin:
             return df
 
         mid_dt = start_dt + timedelta(days=(end_dt - start_dt).days // 2)
-        left_df = await self._small_request(start_dt, mid_dt, team)
-        right_df = await self._small_request(mid_dt + timedelta(days=1), end_dt, team)
+        left_df, right_df = await asyncio.gather(
+            self._small_request(start_dt, mid_dt, team),
+            self._small_request(mid_dt + timedelta(days=1), end_dt, team),
+        )
         parts = [part for part in (left_df, right_df) if not part.is_empty()]
         if not parts:
             return pl.DataFrame()
@@ -225,17 +238,21 @@ class SavantStatcastMixin:
         verbose: bool,
         concurrency_limit: int,
     ) -> list[pl.DataFrame]:
+        token = _STATCAST_REQUEST_SEMAPHORE.set(asyncio.Semaphore(max(1, concurrency_limit)))
         tasks = [lambda s=start, e=end: self._small_request(s, e, team) for start, end in date_range]
-        if verbose and len(date_range) > 1:
-            from tqdm import tqdm
+        try:
+            if verbose and len(date_range) > 1:
+                from tqdm import tqdm
 
-            with tqdm(total=len(date_range)) as pbar:
-                return await bounded_gather(
-                    tasks,
-                    concurrency_limit=concurrency_limit,
-                    on_progress=lambda: pbar.update(1),
-                )
-        return await bounded_gather(tasks, concurrency_limit=concurrency_limit)
+                with tqdm(total=len(date_range)) as pbar:
+                    return await bounded_gather(
+                        tasks,
+                        concurrency_limit=concurrency_limit,
+                        on_progress=lambda: pbar.update(1),
+                    )
+            return await bounded_gather(tasks, concurrency_limit=concurrency_limit)
+        finally:
+            _STATCAST_REQUEST_SEMAPHORE.reset(token)
 
     async def _run_statcast_sequential(
         self,
@@ -243,15 +260,19 @@ class SavantStatcastMixin:
         team: str | None,
         verbose: bool,
     ) -> list[pl.DataFrame]:
+        token = _STATCAST_REQUEST_SEMAPHORE.set(asyncio.Semaphore(1))
         dataframe_list: list[pl.DataFrame] = []
         iterable: Iterable[tuple[date, date]] = date_range
-        if verbose and len(date_range) > 1:
-            from tqdm import tqdm
+        try:
+            if verbose and len(date_range) > 1:
+                from tqdm import tqdm
 
-            iterable = tqdm(date_range)
-        for start, end in iterable:
-            dataframe_list.append(await self._small_request(start, end, team))
-        return dataframe_list
+                iterable = tqdm(date_range)
+            for start, end in iterable:
+                dataframe_list.append(await self._small_request(start, end, team))
+            return dataframe_list
+        finally:
+            _STATCAST_REQUEST_SEMAPHORE.reset(token)
 
     async def statcast(
         self,
@@ -330,14 +351,15 @@ class SavantStatcastMixin:
     ) -> pl.DataFrame:
         pid = _check_player_id(player_id)
         start_dt_date, end_dt_date = sanitize_date_range(start_dt, end_dt)
-        dfs = []
+        year_ranges: list[tuple[date, date]] = []
         curr = start_dt_date
         while curr <= end_dt_date:
             year_end = min(date(curr.year, 12, 31), end_dt_date)
-            chunk = await self._player_request(curr, year_end, pid, player_type)
-            if not chunk.is_empty():
-                dfs.append(chunk)
+            year_ranges.append((curr, year_end))
             curr = date(curr.year + 1, 1, 1)
+        tasks = [lambda s=s, e=e: self._player_request(s, e, pid, player_type) for s, e in year_ranges]
+        chunks = await bounded_gather(tasks, concurrency_limit=DEFAULT_STATCAST_CONCURRENCY_LIMIT)
+        dfs = [chunk for chunk in chunks if not chunk.is_empty()]
         if not dfs:
             return pl.DataFrame()
         return _sort_statcast(pl.concat(align_statcast_schemas(dfs), how="diagonal"))
