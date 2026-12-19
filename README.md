@@ -92,17 +92,17 @@ async def get_statcast() -> dict[str, int]:
 
 ## Benchmarking
 
-Median of 3 runs comparing `polars-baseball 0.31.2` (`polars 1.42.1`) against `pybaseball 2.2.7` on Python 3.11.15 (Linux x86_64):
+Median of 3 runs comparing `polars-baseball 0.31.3` (`polars 1.42.1`) against `pybaseball 2.2.7` on Python 3.11.15 (Linux x86_64):
 
 | Scenario | Rows | polars-baseball Time | pybaseball Time | Speedup | polars-baseball Peak RSS (Δ) | pybaseball Peak RSS (Δ) | polars-baseball DF | pybaseball DF |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Statcast 7d (cold) | 26,073 | 2.63s | 2.53s | **0.96x** | 267.2 MiB (+204.5) | 493.8 MiB (+289.4) | 21.2 MiB | 28.8 MiB |
-| Statcast 7d (warm cache) | 26,073 | 0.04s | 0.15s | **4.19x** | 176.4 MiB (+114.0) | 421.0 MiB (+216.5) | 21.2 MiB | 28.8 MiB |
-| Statcast 14d (cold) | 53,646 | 5.28s | 5.05s | **0.96x** | 400.5 MiB (+338.0) | 818.5 MiB (+614.2) | 43.7 MiB | 59.3 MiB |
-| Statcast Batter 2024 (Ohtani) | 2,914 | 0.40s | 0.34s | **0.85x** | 150.9 MiB (+88.2) | 226.9 MiB (+22.4) | 2.4 MiB | 2.9 MiB |
-| Chadwick Register (full) | 26,185 | 5.32s | 6.68s | **1.26x** | 166.7 MiB (+104.2) | 615.6 MiB (+411.3) | 1.5 MiB | 2.3 MiB |
+| Statcast 7d (cold) | 26,073 | 2.64s | 2.54s | **0.96x** | 258.5 MiB (+197.7) | 447.0 MiB (+272.0) | 21.2 MiB | 28.8 MiB |
+| Statcast 7d (warm cache) | 26,073 | 0.04s | 0.15s | **4.33x** | 174.1 MiB (+113.3) | 399.4 MiB (+224.4) | 21.2 MiB | 28.8 MiB |
+| Statcast 14d (cold) | 53,646 | 5.08s | 5.06s | **1.00x** | 381.6 MiB (+320.8) | 788.0 MiB (+612.8) | 43.7 MiB | 59.3 MiB |
+| Statcast Batter 2024 (Ohtani) | 2,914 | 0.38s | 0.34s | **0.90x** | 135.9 MiB (+75.0) | 198.0 MiB (+22.5) | 2.4 MiB | 2.9 MiB |
+| Chadwick Register (full) | 26,185 | 5.11s | 6.48s | **1.27x** | 158.4 MiB (+97.5) | 587.2 MiB (+411.8) | 1.5 MiB | 2.3 MiB |
 
-Cold network fetches are bound by upstream Baseball Savant latency, while `polars-baseball` cuts peak OS memory by **46%–73%** on multi-day Statcast and Chadwick Register workloads and delivers **4.2x faster** warm Parquet cache reads.
+Cold network fetches are bound by upstream Baseball Savant latency, while `polars-baseball` cuts peak OS memory by **42%–73%** on multi-day Statcast and Chadwick Register workloads and delivers **4.3x faster** warm Parquet cache reads.
 
 Reproduce the comparison or run internal regression profiles:
 
