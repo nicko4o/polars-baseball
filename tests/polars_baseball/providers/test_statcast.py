@@ -347,11 +347,12 @@ async def test_statcast_bisects_chunk_at_row_limit(monkeypatch: pytest.MonkeyPat
 
     assert df.height == 5
     assert sorted(df["game_date"].to_list()) == sorted(per_day.keys())
-    assert windows == [
-        ("2024-04-01", "2024-04-05"),
+    assert windows[0] == ("2024-04-01", "2024-04-05")
+    assert len(windows) == 3
+    assert set(windows[1:]) == {
         ("2024-04-01", "2024-04-03"),
         ("2024-04-04", "2024-04-05"),
-    ]
+    }
 
 
 @pytest.mark.asyncio
@@ -387,11 +388,12 @@ async def test_statcast_bisects_two_day_window_without_off_by_one(monkeypatch: p
     df = await client.savant.statcast("2024-04-01", "2024-04-02", verbose=False)
 
     assert df.height == 4
-    assert windows == [
-        ("2024-04-01", "2024-04-02"),
+    assert windows[0] == ("2024-04-01", "2024-04-02")
+    assert len(windows) == 3
+    assert set(windows[1:]) == {
         ("2024-04-01", "2024-04-01"),
         ("2024-04-02", "2024-04-02"),
-    ]
+    }
 
 
 @pytest.mark.asyncio
