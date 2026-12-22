@@ -6,7 +6,11 @@ import pytest
 from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError, RequestException as CurlRequestException
 
 from polars_baseball._client import HttpClient
-from polars_baseball.exceptions import PolarsBaseballHttpError, PolarsBaseballTransportError
+from polars_baseball.exceptions import (
+    InvalidParameterError,
+    PolarsBaseballHttpError,
+    PolarsBaseballTransportError,
+)
 
 
 @pytest.fixture
@@ -25,9 +29,15 @@ async def test_http_client_accepts_explicit_timeout() -> None:
     assert mock_session_class.call_args.kwargs["timeout"] == 3.5
 
 
-def test_http_client_rejects_non_positive_timeout() -> None:
-    with pytest.raises(ValueError, match="timeout must be greater than 0"):
+def test_http_client_rejects_invalid_options() -> None:
+    with pytest.raises(InvalidParameterError, match="timeout must be greater than 0"):
         HttpClient(timeout=0)
+    with pytest.raises(InvalidParameterError, match="max_retries"):
+        HttpClient(max_retries=-1)
+    with pytest.raises(InvalidParameterError, match="bref_requests_per_minute"):
+        HttpClient(bref_requests_per_minute=0)
+    with pytest.raises(InvalidParameterError, match="retry_backoff_base_seconds"):
+        HttpClient(retry_backoff_base_seconds=-0.1)
 
 
 @pytest.mark.asyncio

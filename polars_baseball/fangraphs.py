@@ -495,7 +495,7 @@ class FanGraphsClient:
             cache_max_age=cache_max_age,
         )
 
-    async def fg_data(
+    async def leaderboard(
         self,
         start_season: int,
         *,

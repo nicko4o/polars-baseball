@@ -3,10 +3,15 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from polars_baseball._cache import CacheAdapter, FileCacheAdapter, NullCacheAdapter
-from polars_baseball._client import HttpClient
+from polars_baseball import (
+    BaseballClient,
+    CacheAdapter,
+    FileCacheAdapter,
+    HttpClient,
+    InvalidParameterError,
+    NullCacheAdapter,
+)
 from polars_baseball.bref import BRefClient
-from polars_baseball.client import BaseballClient
 from polars_baseball.fangraphs import FanGraphsClient
 from polars_baseball.lahman import LahmanClient
 from polars_baseball.lookup import LookupClient
@@ -51,6 +56,41 @@ def test_baseball_client_injection() -> None:
     client = BaseballClient(http=mock_http, cache=mock_cache)
     assert client.http is mock_http
     assert client.cache is mock_cache
+
+
+def test_baseball_client_inline_http_options(tmp_path: Path) -> None:
+    client = BaseballClient(
+        cache_dir=tmp_path,
+        timeout=12.5,
+        max_retries=2,
+        bref_requests_per_minute=10,
+        extra_headers={"X-Custom": "1"},
+    )
+    assert client.http._timeout == 12.5
+    assert client.http._max_retries == 2
+    assert client.http._bref_delay == pytest.approx(6.0)
+    assert client.http.extra_headers == {"X-Custom": "1"}
+    assert client.cache.cache_dir == tmp_path
+
+
+def test_baseball_client_factory_methods_forward_inline_http_options(tmp_path: Path) -> None:
+    file_client = BaseballClient.with_file_cache(tmp_path, timeout=8.0, max_retries=1, bref_requests_per_minute=15)
+    assert file_client.http._timeout == 8.0
+    assert file_client.http._max_retries == 1
+    assert file_client.http._bref_delay == pytest.approx(4.0)
+
+    null_client = BaseballClient.with_null_cache(timeout=5.0, max_retries=0, extra_headers={"X-Test": "ok"})
+    assert null_client.http._timeout == 5.0
+    assert null_client.http._max_retries == 0
+    assert null_client.http.extra_headers == {"X-Test": "ok"}
+
+
+def test_baseball_client_rejects_conflicting_constructor_arguments(tmp_path: Path) -> None:
+    with pytest.raises(InvalidParameterError, match="Cannot combine 'http' with inline HTTP options"):
+        BaseballClient(http=HttpClient(), timeout=5.0)
+
+    with pytest.raises(InvalidParameterError, match="Cannot specify both 'cache' and 'cache_dir'"):
+        BaseballClient(cache=NullCacheAdapter(), cache_dir=tmp_path)
 
 
 @pytest.mark.asyncio

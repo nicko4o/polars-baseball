@@ -48,10 +48,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-plot = [
-    "hvplot>=0.9.0",
-    "altair>=5.0.0",
-]
 docs = [
     "mkdocs>=1.5.0",
     "mkdocs-material>=9.5.0",
@@ -81,6 +77,9 @@ Security = "https://github.com/nicko4o/polars-baseball/blob/main/.github/SECURIT
 
 [tool.setuptools]
 include-package-data = true
+
+[tool.setuptools.package-data]
+polars_baseball = ["py.typed", "data/*.csv", "data/*.json"]
 
 [tool.setuptools.packages.find]
 include = ["polars_baseball*"]

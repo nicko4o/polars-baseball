@@ -71,12 +71,12 @@ async def test_lahman_uses_injected_context_cache_dir(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_download_lahman_validates_archive_once(tmp_path: Path) -> None:
+async def test_lahman_download_validates_archive_once(tmp_path: Path) -> None:
     mock_http = AsyncMock(spec=HttpClient)
     mock_http.get_bytes = AsyncMock(return_value=create_mock_lahman_zip())
     client = BaseballClient(http=mock_http, cache=FileCacheAdapter(cache_dir=tmp_path / "cache"))
 
-    await client.lahman.download_lahman()
+    await client.lahman.download()
 
     assert (tmp_path / "cache" / "compiled-datasets" / "_archives" / "lahman.zip").exists()
     mock_http.get_bytes.assert_awaited_once()

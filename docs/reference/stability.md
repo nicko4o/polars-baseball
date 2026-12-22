@@ -20,15 +20,15 @@ Given a version number `MAJOR.MINOR.PATCH`:
 The following SDK components constitute the stable public interface:
 
 1. **Client Lifecycle & Namespaces**:
-   - `BaseballClient` instantiation, configuration parameters (`http`, `cache`, `cache_dir`, `github_token`), and context manager lifecycle (`__aenter__`, `__aexit__`, `close()`, `aclose()`).
+   - `BaseballClient` instantiation, configuration parameters (`http`, `cache`, `cache_dir`, `github_token`, `timeout`, `max_retries`, `bref_requests_per_minute`, `extra_headers`), factory methods (`with_file_cache`, `with_null_cache`), and context manager lifecycle (`__aenter__`, `__aexit__`, `close()`, `aclose()`).
    - Provider namespace accessors: `client.savant`, `client.mlb`, `client.fangraphs`, `client.bref`, `client.retrosheet`, `client.lahman`, and `client.lookup`.
 2. **Method Signatures & Parameter Semantics**:
    - Public method names, positional/keyword arguments, default values, and parameter types across all client namespaces.
-   - All data retrieval methods are asynchronous (`async def`) and return `polars.DataFrame` (or `polars.LazyFrame` for partitioned parquet scanning).
+   - All network data-fetching methods are asynchronous (`async def`) and return `polars.DataFrame` (with documented structured exceptions: `client.bref.splits()` returns `BRefSplits` and `client.savant.scan_statcast()` returns `polars.LazyFrame`). Local static/state helpers (`client.lookup.team_ids()` and `client.lookup.reset()`) are synchronous.
 3. **Exception Hierarchy**:
-   - Exceptions derived from `PolarsBaseballError` (`InvalidParameterError`, `UpstreamUnavailableError`, `UpstreamParseError`, `PolarsBaseballHttpError`, `UpstreamDataCorruptedError`).
-4. **Enums & Public Utilities**:
-   - Root exports: `BaseballClient`, `KeyType`, `Position`.
+   - All public exceptions exported at package root and derived from `PolarsBaseballError`: `ClientError`, `ServerError`, `InvalidParameterError`, `PolarsBaseballHttpError`, `PolarsBaseballHttpClientError`, `PolarsBaseballHttpServerError`, `PolarsBaseballTransportError`, `UpstreamParseError`, `UpstreamStructureChangedError`, `UpstreamDataCorruptedError`, `UpstreamUnavailableError`, `InvalidSchemaError`, and `CacheClearError`.
+4. **Transport, Cache Adapters, Enums & Structured Types**:
+   - Root exports: `BaseballClient`, `HttpClient`, `CacheAdapter`, `FileCacheAdapter`, `NullCacheAdapter`, `BRefSplits`, `KeyType`, and `Position`.
 
 ---
 
@@ -63,13 +63,22 @@ Advanced metrics, tracking attributes, and provider-specific calculation fields 
 ### Tier 2: Unofficial Web Scrapers (Best-Effort & Anti-Bot Protected)
 - **FanGraphs (`client.fangraphs.*`)** and **Baseball Reference (`client.bref.*`)**.
 - These providers rely on HTML table parsing and undocumented internal query endpoints. Both sites employ Cloudflare Turnstile anti-bot protection and strict rate limiting.
-- **Service Level Guarantee**: Access to Tier 2 sources is provided strictly on a **best-effort basis**. Users must respect provider Terms of Service, configure conservative rate limits (`bref_requests_per_minute`), pass clearance tokens via `extra_headers` (`CF_CLEARANCE`, `CF_COOKIE`) when prompted, or rely on local parquet cache. Uninterrupted availability cannot be guaranteed if upstream anti-bot policies change.
+- **Service Level Guarantee**: Access to Tier 2 sources is provided strictly on a **best-effort basis**. Users must respect provider Terms of Service, configure conservative rate limits (`bref_requests_per_minute`) and clearance cookies (`extra_headers`, or `CF_CLEARANCE` / `CF_COOKIE` env vars) on `BaseballClient` (or `HttpClient`), or rely on local Parquet caching. Uninterrupted availability cannot be guaranteed if upstream anti-bot policies change.
+
+```python
+from polars_baseball import BaseballClient
+
+client = BaseballClient(
+    bref_requests_per_minute=10,
+    extra_headers={"Cookie": "cf_clearance=..."},
+)
+```
 
 ---
 
 ## Deprecation Lifecycle
 
-When a public API method or parameter is scheduled for deprecation:
+Starting with `v1.0.0` (during `0.x` pre-1.0 development, breaking adjustments may be applied directly to converge the stable contract), when a public API method or parameter is scheduled for deprecation:
 
 1. **Announcement**: The symbol raises a `DeprecationWarning` (`stacklevel=2`) explaining the replacement method and scheduled removal version.
 2. **Horizon**: Deprecated symbols will survive for at least **one minor release** before removal.

@@ -32,22 +32,21 @@ Use `FileCacheAdapter` when you want to inject a file cache directly:
 
 ```python
 from pathlib import Path
-from polars_baseball import BaseballClient
-from polars_baseball._cache import FileCacheAdapter, NullCacheAdapter
-from polars_baseball._client import HttpClient
+from polars_baseball import BaseballClient, FileCacheAdapter, HttpClient, NullCacheAdapter
 
 no_cache_client = BaseballClient(http=HttpClient(timeout=5.0, max_retries=0), cache=NullCacheAdapter())
 file_cache_client = BaseballClient(cache=FileCacheAdapter(Path("./my_project_cache")))
 ```
 
-Retries and BRef rate limiting are opt-in:
+Common HTTP timeouts, retries, custom headers, and Baseball Reference rate limits can be passed directly to `BaseballClient`:
 
 ```python
 from polars_baseball import BaseballClient
-from polars_baseball._client import HttpClient
 
 client = BaseballClient(
-    http=HttpClient(timeout=10.0, max_retries=2, bref_requests_per_minute=10),
+    timeout=10.0,
+    max_retries=2,
+    bref_requests_per_minute=10,
 )
 ```
 
@@ -93,14 +92,3 @@ Call `BaseballClient.with_file_cache()` to enable file caching explicitly.
 - **No subset matching**: A cached query for `statcast("2026-06-01", "2026-06-10")` is not reused for `statcast("2026-06-05", "2026-06-06")`.
 - **Compiled datasets**: Lahman and Chadwick Register tables are cached as per-table Parquet files under `compiled-datasets/`.
 - **Compiled dataset CDN**: Set `POLARS_BASEBALL_DATASETS_URL` to a hosted compiled dataset root. The client then downloads `dataset/table.parquet` files instead of compiling from upstream ZIP archives.
-
-Internal gateway cache keys use `generate_cache_key`:
-
-```python
-from polars_baseball._cache import generate_cache_key
-
-
-def standings_cache_key(**kw: object) -> str:
-    season = kw.get("season")
-    return generate_cache_key("standings", {"season": season})
-```

@@ -19,12 +19,17 @@ PROVIDER_DOCS_MAP = {
 }
 
 ROOT_PUBLIC_API = {
+    "BRefSplits",
     "BaseballClient",
+    "CacheAdapter",
     "CacheClearError",
     "ClientError",
+    "FileCacheAdapter",
+    "HttpClient",
     "InvalidParameterError",
     "InvalidSchemaError",
     "KeyType",
+    "NullCacheAdapter",
     "PolarsBaseballError",
     "PolarsBaseballHttpClientError",
     "PolarsBaseballHttpError",
@@ -82,37 +87,55 @@ def test_root_namespace_has_no_unlisted_user_facing_symbols() -> None:
     assert not extra_ok, f"Unexpected symbols in public namespace: {extra_ok}"
 
 
+SYNC_CLIENT_METHODS_ALLOWLIST = {
+    ("lookup", "reset"),
+    ("lookup", "team_ids"),
+}
+
+
 def test_client_subclients_methods_are_async() -> None:
     client = pb.BaseballClient()
-    assert inspect.iscoroutinefunction(client.savant.statcast)
-    assert inspect.iscoroutinefunction(client.savant.scan_statcast)
-    assert inspect.iscoroutinefunction(client.savant.sync_statcast)
-    assert inspect.iscoroutinefunction(client.savant.park_factors)
-    assert inspect.iscoroutinefunction(client.savant.gamefeed_pitch_data)
-    assert inspect.iscoroutinefunction(client.savant.composite_percentile_ranks)
-    assert inspect.iscoroutinefunction(client.savant.player_percentile_profile)
+    unexpected_sync: list[str] = []
+    unexpected_async: list[str] = []
+    for subclient_name in PROVIDER_DOCS_MAP:
+        subclient = getattr(client, subclient_name)
+        for method_name in sorted(dir(subclient)):
+            if method_name.startswith("_"):
+                continue
+            attr = getattr(subclient, method_name)
+            if not callable(attr):
+                continue
+            is_async = inspect.iscoroutinefunction(attr)
+            key = (subclient_name, method_name)
+            if key in SYNC_CLIENT_METHODS_ALLOWLIST:
+                if is_async:
+                    unexpected_async.append(f"{subclient_name}.{method_name}")
+            elif not is_async:
+                unexpected_sync.append(f"{subclient_name}.{method_name}")
 
-    assert inspect.iscoroutinefunction(client.mlb.schedule)
-    assert inspect.iscoroutinefunction(client.mlb.game_boxscore)
-    assert inspect.iscoroutinefunction(client.mlb.film_room_search)
-    assert inspect.iscoroutinefunction(client.mlb.standings)
+    assert not unexpected_sync, f"Unexpected synchronous client methods: {unexpected_sync}"
+    assert not unexpected_async, f"Allowlisted sync methods became async: {unexpected_async}"
 
-    assert inspect.iscoroutinefunction(client.fangraphs.batting)
-    assert inspect.iscoroutinefunction(client.fangraphs.pitching)
 
-    assert inspect.iscoroutinefunction(client.bref.bwar_bat)
-    assert inspect.iscoroutinefunction(client.bref.game_logs)
-    assert inspect.iscoroutinefunction(client.bref.splits)
+def test_py_typed_marker_exists() -> None:
+    assert (_PROJECT_ROOT / "polars_baseball" / "py.typed").is_file()
 
-    assert inspect.iscoroutinefunction(client.retrosheet.events)
-    assert inspect.iscoroutinefunction(client.retrosheet.rosters)
 
-    assert inspect.iscoroutinefunction(client.lahman.batting)
-    assert inspect.iscoroutinefunction(client.lahman.pitching)
+def test_user_facing_docs_and_examples_do_not_import_private_modules() -> None:
+    private_import_pattern = re.compile(r"\bpolars_baseball\._(?!_)[a-zA-Z0-9_]+")
+    targets: list[Path] = [
+        *sorted(_PROJECT_ROOT.glob("README*.md")),
+        *sorted((_PROJECT_ROOT / "docs").rglob("*.md")),
+        *sorted((_PROJECT_ROOT / "examples").rglob("*.py")),
+        *sorted((_PROJECT_ROOT / "notebooks").rglob("*.ipynb")),
+    ]
+    leaks: list[str] = []
+    for path in targets:
+        text = path.read_text(encoding="utf-8")
+        for match in private_import_pattern.findall(text):
+            leaks.append(f"{path.relative_to(_PROJECT_ROOT)}: {match}")
 
-    assert inspect.iscoroutinefunction(client.lookup.playerid_lookup)
-    assert inspect.iscoroutinefunction(client.lookup.playerid_reverse_lookup)
-    assert inspect.iscoroutinefunction(client.lookup.chadwick_register)
+    assert not leaks, f"User-facing docs/examples reference private modules: {leaks}"
 
 
 @pytest.mark.parametrize(

@@ -76,13 +76,13 @@ def _build_lahman_zip() -> bytes:
 
 
 @pytest.mark.asyncio
-async def test_download_lahman_archive_exists(tmp_path: Path) -> None:
+async def test_lahman_download_archive_exists(tmp_path: Path) -> None:
     mock_http = AsyncMock(spec=HttpClient)
     data = _build_lahman_zip()
     mock_http.get_bytes = AsyncMock(return_value=data)
     client = BaseballClient(http=mock_http, cache=FileCacheAdapter(tmp_path / "cache"))
 
-    await client.lahman.download_lahman()
+    await client.lahman.download()
 
     assert (tmp_path / "cache" / "compiled-datasets" / "_archives" / "lahman.zip").exists()
     mock_http.get_bytes.assert_awaited_once()

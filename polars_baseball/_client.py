@@ -18,6 +18,7 @@ from polars_baseball._concurrency import LoopBoundLockRegistry
 from polars_baseball._config import DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT
 from polars_baseball._http_policy import BREF_RATE_LIMIT_LOCK_KEY, RequestPolicy, resolve_request_policy
 from polars_baseball.exceptions import (
+    InvalidParameterError,
     PolarsBaseballHttpClientError,
     PolarsBaseballHttpError,
     PolarsBaseballHttpServerError,
@@ -57,28 +58,41 @@ _T = TypeVar("_T")
 
 
 class HttpClient:
-    """Async HTTP client with explicit timeout, retry, and provider rate-limit policy."""
+    """Manage async HTTP requests with explicit timeout, retry, and provider rate-limit policies.
+
+    Note:
+        - Raises ``InvalidParameterError`` if ``timeout <= 0``, ``max_retries < 0``,
+          ``retry_backoff_base_seconds < 0``, or ``bref_requests_per_minute <= 0``.
+    """
 
     def __init__(
         self,
         bref_requests_per_minute: int | None = None,
         extra_headers: Mapping[str, str] | None = None,
-        max_retries: int = DEFAULT_MAX_RETRIES,
-        retry_backoff_base_seconds: float = DEFAULT_RETRY_BACKOFF_BASE_SECONDS,
-        timeout: float = DEFAULT_TIMEOUT,
+        max_retries: int | None = None,
+        retry_backoff_base_seconds: float | None = None,
+        timeout: float | None = None,
         impersonate: str | None = "chrome",
         default_headers: Mapping[str, str] | None = None,
     ) -> None:
+        resolved_max_retries = DEFAULT_MAX_RETRIES if max_retries is None else max_retries
+        resolved_backoff = (
+            DEFAULT_RETRY_BACKOFF_BASE_SECONDS if retry_backoff_base_seconds is None else retry_backoff_base_seconds
+        )
+        resolved_timeout = DEFAULT_TIMEOUT if timeout is None else timeout
+
         if bref_requests_per_minute is not None and bref_requests_per_minute <= 0:
-            raise ValueError(f"bref_requests_per_minute must be greater than 0, got {bref_requests_per_minute}")
-        if max_retries < 0:
-            raise ValueError(f"max_retries must be greater than or equal to 0, got {max_retries}")
-        if retry_backoff_base_seconds < 0:
-            raise ValueError(
-                f"retry_backoff_base_seconds must be greater than or equal to 0, got {retry_backoff_base_seconds}"
+            raise InvalidParameterError(
+                f"bref_requests_per_minute must be greater than 0, got {bref_requests_per_minute}"
             )
-        if timeout <= 0:
-            raise ValueError(f"timeout must be greater than 0, got {timeout}")
+        if resolved_max_retries < 0:
+            raise InvalidParameterError(f"max_retries must be greater than or equal to 0, got {resolved_max_retries}")
+        if resolved_backoff < 0:
+            raise InvalidParameterError(
+                f"retry_backoff_base_seconds must be greater than or equal to 0, got {resolved_backoff}"
+            )
+        if resolved_timeout <= 0:
+            raise InvalidParameterError(f"timeout must be greater than 0, got {resolved_timeout}")
         self._sessions: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, AsyncSession[Response]] = (
             weakref.WeakKeyDictionary()
         )
@@ -91,9 +105,9 @@ class HttpClient:
             self._rate_limits[_BREF_RATE_LIMIT_LOCK_KEY] = SECONDS_PER_MINUTE / bref_requests_per_minute
         self._cf_headers: dict[str, str] = self._resolve_cf_headers()
         self._extra_headers: dict[str, str] = self._resolve_extra_headers(extra_headers)
-        self._max_retries = max_retries
-        self._retry_backoff_base_seconds = retry_backoff_base_seconds
-        self._timeout = timeout
+        self._max_retries = resolved_max_retries
+        self._retry_backoff_base_seconds = resolved_backoff
+        self._timeout = resolved_timeout
         self._impersonate = impersonate
         if default_headers is not None:
             self._default_headers: dict[str, str] = dict(default_headers)

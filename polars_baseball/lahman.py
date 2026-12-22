@@ -67,7 +67,7 @@ class LahmanClient:
         table = _lahman_table(filepath, quote_char)
         return await self._gateway.read_table(table)
 
-    async def download_lahman(self) -> None:
+    async def download(self) -> None:
         """Download the full Lahman baseball database archive if not already cached locally."""
         await self._gateway.ensure_archive(LAHMAN_DATASET, LAHMAN_ARCHIVE_URL)
 
