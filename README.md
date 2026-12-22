@@ -13,7 +13,7 @@ Languages: [English](README.md) | [Traditional Chinese](README.zh-TW.md)
 
 ## Key Features
 
-- **Polars-native & Async-first**: Every data-fetching API is `async def` and returns `polars.DataFrame` (or `pl.LazyFrame` / `list[pl.DataFrame]` where documented).
+- **Polars-native & Async-first**: Every network data-fetching API is `async def` and returns `polars.DataFrame` (or `BRefSplits` / `pl.LazyFrame` where documented).
 - **Unified Client**: `BaseballClient` manages HTTP connection pooling, retries, rate limiting (`HttpClient`), and optional local Parquet caching across 7 providers (`savant`, `fangraphs`, `bref`, `mlb`, `retrosheet`, `lahman`, `lookup`).
 
 ## Installation
@@ -124,7 +124,7 @@ python -m benchmarks run statcast_7day_cold [--baseline] [--fail-if-regression]
 
 - **Retrosheet**: The information used here was obtained free of charge from and is copyrighted by Retrosheet ([www.retrosheet.org](https://www.retrosheet.org)).
 - **Statcast & MLB Stats API**: Major League Baseball / Baseball Savant.
-- **FanGraphs & Baseball Reference**: Rely on web scraping behind Cloudflare Turnstile and strict rate limits; access is **best-effort**. Configure `bref_requests_per_minute`, pass `CF_CLEARANCE`/`CF_COOKIE` via `extra_headers`, or use local Parquet caching.
+- **FanGraphs & Baseball Reference**: Rely on web scraping behind Cloudflare Turnstile and strict rate limits; access is **best-effort**. Configure `BaseballClient(bref_requests_per_minute=10, extra_headers={"Cookie": "..."})` (or set `CF_CLEARANCE`/`CF_COOKIE` env vars), or use local Parquet caching.
 - **Lahman**: Lahman's Baseball Database by Sean Lahman.
 
 ## Citation & License

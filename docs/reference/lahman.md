@@ -24,7 +24,7 @@ if __name__ == "__main__":
 
 ## Available Methods
 
-`all_star_full`, `appearances`, `awards_managers`, `awards_players`, `awards_share_managers`, `awards_share_players`, `batting`, `batting_post`, `college_playing`, `download_lahman`, `fielding`, `fielding_of`, `fielding_of_split`, `fielding_post`, `hall_of_fame`, `home_games`, `managers`, `managers_half`, `parks`, `people`, `pitching`, `pitching_post`, `salaries`, `schools`, `series_post`, `teams_core`, `teams_franchises`, `teams_half`, `teams_upstream`.
+`all_star_full`, `appearances`, `awards_managers`, `awards_players`, `awards_share_managers`, `awards_share_players`, `batting`, `batting_post`, `college_playing`, `download`, `fielding`, `fielding_of`, `fielding_of_split`, `fielding_post`, `hall_of_fame`, `home_games`, `managers`, `managers_half`, `parks`, `people`, `pitching`, `pitching_post`, `salaries`, `schools`, `series_post`, `teams_core`, `teams_franchises`, `teams_half`, `teams_upstream`.
 
 ## API Reference
 

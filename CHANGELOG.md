@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Exported `HttpClient`, `CacheAdapter`, `FileCacheAdapter`, `NullCacheAdapter`, and `BRefSplits` directly from the `polars_baseball` root package.
+- Added inline HTTP configuration parameters (`timeout`, `max_retries`, `bref_requests_per_minute`, `extra_headers`) to `BaseballClient()`, `BaseballClient.with_file_cache()`, and `BaseballClient.with_null_cache()`, failing fast with `InvalidParameterError` on conflicting constructor options.
+- Added PEP 561 `py.typed` marker so downstream type checkers recognize `polars-baseball` type annotations automatically.
+
+### Changed
+
+- **[Breaking]** Renamed `client.fangraphs.fg_data()` to `client.fangraphs.leaderboard()` and `client.lahman.download_lahman()` to `client.lahman.download()`.
+- **[Breaking]** Unified `client.bref.game_logs()` and `client.bref.splits()` to accept `stat_type: Literal["batting", "pitching"] = "batting"` (replacing `log_type` and `pitching: bool`), and changed `client.bref.splits()` to return a structured `BRefSplits(main, player_info, by_level)` `NamedTuple`.
+- `HttpClient` constructor parameter validation now raises `InvalidParameterError` (a subclass of `ValueError` and `ClientError`).
+
+### Removed
+
+- **[Breaking]** Removed the unused `[plot]` optional dependency extra (`hvplot`, `altair`); install plotting libraries directly if needed.
+
 ## [0.31.3] - 2026-12-19
 
 ### Changed

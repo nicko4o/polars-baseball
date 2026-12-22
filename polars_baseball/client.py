@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 
 from polars_baseball._cache import CacheAdapter, FileCacheAdapter, NullCacheAdapter
 from polars_baseball._client import HttpClient
 from polars_baseball._config import _resolve_default_cache_dir
 from polars_baseball.bref import BRefClient
+from polars_baseball.exceptions import InvalidParameterError
 from polars_baseball.fangraphs import FanGraphsClient
 from polars_baseball.lahman import LahmanClient
 from polars_baseball.lookup import LookupClient
@@ -17,8 +19,40 @@ from polars_baseball.savant import SavantClient
 logger = logging.getLogger("polars_baseball")
 
 
+def _resolve_http_client(
+    *,
+    http: HttpClient | None,
+    timeout: float | None,
+    max_retries: int | None,
+    bref_requests_per_minute: int | None,
+    extra_headers: Mapping[str, str] | None,
+) -> HttpClient:
+    has_inline_http_opts = any(
+        opt is not None for opt in (timeout, max_retries, bref_requests_per_minute, extra_headers)
+    )
+    if http is not None:
+        if has_inline_http_opts:
+            raise InvalidParameterError(
+                "Cannot combine 'http' with inline HTTP options "
+                "(timeout, max_retries, bref_requests_per_minute, extra_headers)."
+            )
+        return http
+    return HttpClient(
+        bref_requests_per_minute=bref_requests_per_minute,
+        extra_headers=extra_headers,
+        max_retries=max_retries,
+        timeout=timeout,
+    )
+
+
 class BaseballClient:
-    """Explicit client instance managing transport sessions, cache, and provider namespaces."""
+    """Manage HTTP transport sessions, local caching, and provider namespaces.
+
+    Note:
+        - Raises ``InvalidParameterError`` if ``cache`` and ``cache_dir`` are both provided,
+          or if ``http`` is combined with inline HTTP options (``timeout``, ``max_retries``,
+          ``bref_requests_per_minute``, ``extra_headers``).
+    """
 
     def __init__(
         self,
@@ -27,8 +61,20 @@ class BaseballClient:
         cache: CacheAdapter | None = None,
         cache_dir: Path | None = None,
         github_token: str | None = None,
+        timeout: float | None = None,
+        max_retries: int | None = None,
+        bref_requests_per_minute: int | None = None,
+        extra_headers: Mapping[str, str] | None = None,
     ) -> None:
-        self.http: HttpClient = http or HttpClient()
+        if cache is not None and cache_dir is not None:
+            raise InvalidParameterError("Cannot specify both 'cache' and 'cache_dir'.")
+        self.http: HttpClient = _resolve_http_client(
+            http=http,
+            timeout=timeout,
+            max_retries=max_retries,
+            bref_requests_per_minute=bref_requests_per_minute,
+            extra_headers=extra_headers,
+        )
         if cache is not None:
             self.cache: CacheAdapter = cache
         elif cache_dir is not None:
@@ -52,8 +98,25 @@ class BaseballClient:
         *,
         http: HttpClient | None = None,
         github_token: str | None = None,
+        timeout: float | None = None,
+        max_retries: int | None = None,
+        bref_requests_per_minute: int | None = None,
+        extra_headers: Mapping[str, str] | None = None,
     ) -> BaseballClient:
-        return cls(http=http or HttpClient(), cache=FileCacheAdapter(cache_dir), github_token=github_token)
+        """Create a client backed by a Parquet file cache at ``cache_dir``.
+
+        Note:
+            - Raises ``InvalidParameterError`` if ``http`` is combined with inline HTTP options.
+        """
+        return cls(
+            http=http,
+            cache=FileCacheAdapter(cache_dir),
+            github_token=github_token,
+            timeout=timeout,
+            max_retries=max_retries,
+            bref_requests_per_minute=bref_requests_per_minute,
+            extra_headers=extra_headers,
+        )
 
     @classmethod
     def with_null_cache(
@@ -61,8 +124,25 @@ class BaseballClient:
         *,
         http: HttpClient | None = None,
         github_token: str | None = None,
+        timeout: float | None = None,
+        max_retries: int | None = None,
+        bref_requests_per_minute: int | None = None,
+        extra_headers: Mapping[str, str] | None = None,
     ) -> BaseballClient:
-        return cls(http=http or HttpClient(), cache=NullCacheAdapter(), github_token=github_token)
+        """Create a client with caching disabled.
+
+        Note:
+            - Raises ``InvalidParameterError`` if ``http`` is combined with inline HTTP options.
+        """
+        return cls(
+            http=http,
+            cache=NullCacheAdapter(),
+            github_token=github_token,
+            timeout=timeout,
+            max_retries=max_retries,
+            bref_requests_per_minute=bref_requests_per_minute,
+            extra_headers=extra_headers,
+        )
 
     async def __aenter__(self) -> BaseballClient:
         return self

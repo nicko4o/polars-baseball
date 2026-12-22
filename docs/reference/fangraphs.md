@@ -3,7 +3,7 @@
 
 # FanGraphs
 
-Retrieves player and team leaderboards (`batting`, `pitching`, `fielding`, `team_*`, `season_schedule`, `fg_data`) from FanGraphs.
+Retrieves player and team leaderboards (`batting`, `pitching`, `fielding`, `team_*`, `season_schedule`, `leaderboard`) from FanGraphs.
 
 ## Leaderboard Filtering (`filters`)
 
@@ -39,7 +39,7 @@ if __name__ == "__main__":
 
 ## Available Methods
 
-`batting`, `fg_data`, `fielding`, `pitching`, `season_schedule`, `team_batting`, `team_fielding`, `team_pitching`, `team_relievers`, `team_starters`.
+`batting`, `fielding`, `leaderboard`, `pitching`, `season_schedule`, `team_batting`, `team_fielding`, `team_pitching`, `team_relievers`, `team_starters`.
 
 ## API Reference
 

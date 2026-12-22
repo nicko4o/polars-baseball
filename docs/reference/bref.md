@@ -3,10 +3,10 @@
 
 # Baseball Reference
 
-Retrieves daily WAR (`bwar_bat`, `bwar_pitch`), single-season `game_logs`, and `splits` from Baseball Reference.
+Retrieves daily WAR (`bwar_bat`, `bwar_pitch`), single-season `game_logs`, and structured `splits` (`BRefSplits`) from Baseball Reference.
 
 > [!WARNING]
-> Baseball Reference enforces strict rate limits and Cloudflare Turnstile anti-bot protection. Configure `bref_requests_per_minute` on `HttpClient`, pass clearance cookies via `extra_headers`, or rely on local Parquet caching.
+> Baseball Reference enforces strict rate limits and Cloudflare Turnstile anti-bot protection. Configure `bref_requests_per_minute` and `extra_headers` on `BaseballClient` (or `HttpClient`), or rely on local Parquet caching.
 
 ## Example
 
@@ -16,7 +16,7 @@ from polars_baseball import BaseballClient
 
 
 async def main() -> None:
-    async with BaseballClient() as client:
+    async with BaseballClient(bref_requests_per_minute=10) as client:
         batting_war = await client.bref.bwar_bat(all_columns=False)
         print(batting_war.head())
 
@@ -28,3 +28,5 @@ if __name__ == "__main__":
 ## API Reference
 
 ::: polars_baseball.bref.BRefClient
+
+::: polars_baseball.bref.BRefSplits

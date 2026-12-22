@@ -71,12 +71,12 @@ def _make_mock_fg_html() -> str:
 
 
 @pytest.mark.asyncio
-async def test_fg_data_with_batting_request() -> None:
+async def test_leaderboard_with_batting_request() -> None:
     mock_http = AsyncMock(spec=HttpClient)
     mock_http.get_text = AsyncMock(return_value=_make_mock_fg_html())
     client = BaseballClient(http=mock_http)
 
-    df = await client.fangraphs.fg_data(2019)
+    df = await client.fangraphs.leaderboard(2019)
 
     assert isinstance(df, pl.DataFrame)
     assert df.height == 2
@@ -173,18 +173,18 @@ async def test_fangraphs_team_wrapper_accepts_stat_columns() -> None:
     assert kwargs["params"]["type"] is not None
 
 
-class TestFgDataValidation:
+class TestLeaderboardValidation:
     @pytest.mark.asyncio
     async def test_direct_invalid_type_raises_type_error(self) -> None:
         client = BaseballClient()
         with pytest.raises(TypeError, match="league must be a FangraphsLeague"):
-            await client.fangraphs.fg_data(start_season=2019, league=123)  # type: ignore[arg-type]
+            await client.fangraphs.leaderboard(start_season=2019, league=123)  # type: ignore[arg-type]
 
     @pytest.mark.asyncio
     async def test_invalid_string_raises_value_error(self) -> None:
         client = BaseballClient()
         with pytest.raises(InvalidParameterError, match="Invalid value"):
-            await client.fangraphs.fg_data(start_season=2019, league="INVALID")
+            await client.fangraphs.leaderboard(start_season=2019, league="INVALID")
 
 
 class TestFanGraphsFilter:
@@ -260,7 +260,7 @@ class TestFanGraphsUrlWithFilters:
         client = BaseballClient(http=mock_http)
 
         filters = [FanGraphsFilter(column="HR", operator=FanGraphsFilterOp.GT, value=40)]
-        await client.fangraphs.fg_data(start_season=2024, filters=filters)
+        await client.fangraphs.leaderboard(start_season=2024, filters=filters)
 
         mock_http.get_text.assert_called_once()
         _, kwargs = mock_http.get_text.call_args
@@ -272,7 +272,7 @@ class TestFanGraphsUrlWithFilters:
         mock_http.get_text = AsyncMock(return_value=_make_mock_fg_html())
         client = BaseballClient(http=mock_http)
 
-        await client.fangraphs.fg_data(start_season=2024)
+        await client.fangraphs.leaderboard(start_season=2024)
 
         mock_http.get_text.assert_called_once()
         _, kwargs = mock_http.get_text.call_args
@@ -321,7 +321,7 @@ class TestConvenienceFunctionsWithFilters:
         assert df["Name"][0] == "Aaron Judge"
 
     @pytest.mark.asyncio
-    async def test_fg_data_empty_data_returns_empty_dataframe(self) -> None:
+    async def test_leaderboard_empty_data_returns_empty_dataframe(self) -> None:
         empty_next_data = {
             "props": {
                 "pageProps": {
@@ -344,7 +344,7 @@ class TestConvenienceFunctionsWithFilters:
         mock_http.get_text = AsyncMock(return_value=empty_html)
         client = BaseballClient(http=mock_http)
 
-        df = await client.fangraphs.fg_data(start_season=2019)
+        df = await client.fangraphs.leaderboard(start_season=2019)
         assert isinstance(df, pl.DataFrame)
         assert df.is_empty()
 
@@ -370,7 +370,7 @@ class TestConvenienceFunctionsWithFilters:
         assert kwargs["force_update"] is True
 
     @pytest.mark.asyncio
-    async def test_fg_data_default_ttl_and_force_update(self) -> None:
+    async def test_leaderboard_default_ttl_and_force_update(self) -> None:
         from polars_baseball._season import most_recent_season
 
         mock_cache = MagicMock()
@@ -380,19 +380,19 @@ class TestConvenienceFunctionsWithFilters:
         curr_season = most_recent_season()
 
         # 1. Historical season -> default TTL is None
-        await client.fangraphs.fg_data(start_season=2019, end_season=2019)
+        await client.fangraphs.leaderboard(start_season=2019, end_season=2019)
         _, kwargs1 = mock_cache.get_or_fetch.call_args
         assert kwargs1["max_age"] is None
         assert kwargs1["force_update"] is False
 
         # 2. Current season -> default TTL is 24 hours
-        await client.fangraphs.fg_data(start_season=curr_season)
+        await client.fangraphs.leaderboard(start_season=curr_season)
         _, kwargs2 = mock_cache.get_or_fetch.call_args
         assert kwargs2["max_age"] == timedelta(days=1)
         assert kwargs2["force_update"] is False
 
         # 3. Custom cache_max_age overrides default
-        await client.fangraphs.fg_data(
+        await client.fangraphs.leaderboard(
             start_season=curr_season,
             cache_max_age=timedelta(hours=2),
         )
@@ -400,7 +400,7 @@ class TestConvenienceFunctionsWithFilters:
         assert kwargs3["max_age"] == timedelta(hours=2)
 
         # 4. force_update=True is propagated
-        await client.fangraphs.fg_data(
+        await client.fangraphs.leaderboard(
             start_season=curr_season,
             force_update=True,
         )

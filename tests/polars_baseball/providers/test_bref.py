@@ -3,9 +3,7 @@ from unittest.mock import AsyncMock
 import polars as pl
 import pytest
 
-from polars_baseball._client import HttpClient
-from polars_baseball.client import BaseballClient
-from polars_baseball.exceptions import InvalidParameterError
+from polars_baseball import BaseballClient, BRefSplits, HttpClient, InvalidParameterError
 from polars_baseball.parsers.bref import BRefHTMLParser
 
 
@@ -127,8 +125,8 @@ async def test_bref_game_logs_parameter_validation() -> None:
     with pytest.raises(InvalidParameterError, match="player_id must not be empty"):
         await client.bref.game_logs("", 2024)
 
-    with pytest.raises(InvalidParameterError, match="log_type must be either 'batting' or 'pitching'"):
-        await client.bref.game_logs("troutmi01", 2024, log_type="fielding")  # type: ignore[arg-type]
+    with pytest.raises(InvalidParameterError, match="stat_type must be either 'batting' or 'pitching'"):
+        await client.bref.game_logs("troutmi01", 2024, stat_type="fielding")  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
@@ -136,6 +134,9 @@ async def test_bref_splits_parameter_validation() -> None:
     client = BaseballClient()
     with pytest.raises(InvalidParameterError, match="player_id must not be empty"):
         await client.bref.splits("", 2024)
+
+    with pytest.raises(InvalidParameterError, match="stat_type must be either 'batting' or 'pitching'"):
+        await client.bref.splits("troutmi01", 2024, stat_type="fielding")  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
@@ -186,10 +187,13 @@ async def test_bref_splits_success() -> None:
     mock_http.get_text = AsyncMock(return_value=html)
     client = BaseballClient(http=mock_http)
 
-    tables = await client.bref.splits("troutmi01", 2024, pitching=False)
-    assert isinstance(tables, list)
-    assert len(tables) == 3
-    df_main, df_info, df_level = tables
+    splits = await client.bref.splits("troutmi01", 2024, stat_type="batting")
+    assert isinstance(splits, BRefSplits)
+    assert len(splits) == 3
+    df_main, df_info, df_level = splits
+    assert splits.main.equals(df_main)
+    assert splits.player_info.equals(df_info)
+    assert splits.by_level.equals(df_level)
     assert isinstance(df_main, pl.DataFrame)
     assert df_main.height == 1
     assert isinstance(df_info, pl.DataFrame)

@@ -13,7 +13,7 @@
 
 ## 核心設計
 
-所有公開資料擷取 API 皆為 `async def`，預設回傳 `polars.DataFrame`（特定端點如 `bref.splits()` 或 `savant.scan_statcast()` 則回傳文件記載之對應型別）。透過 `BaseballClient` 可集中管理 HTTP 連線池、重試次數、請求頻率限制（`HttpClient`）以及本地 Parquet 快取，統一存取 7 大資料源（`savant`、`fangraphs`、`bref`、`mlb`、`retrosheet`、`lahman`、`lookup`）。
+所有公開網路資料擷取 API 皆為 `async def`，預設回傳 `polars.DataFrame`（特定端點如 `bref.splits()` 回傳 `BRefSplits`、`savant.scan_statcast()` 回傳 `pl.LazyFrame`）。透過 `BaseballClient` 可集中管理 HTTP 連線池、重試次數、請求頻率限制（`HttpClient`）以及本地 Parquet 快取，統一存取 7 大資料源（`savant`、`fangraphs`、`bref`、`mlb`、`retrosheet`、`lahman`、`lookup`）。
 
 ## 安裝
 
@@ -123,7 +123,7 @@ python -m benchmarks run statcast_7day_cold [--baseline] [--fail-if-regression]
 
 - Retrosheet：The information used here was obtained free of charge from and is copyrighted by Retrosheet（[www.retrosheet.org](https://www.retrosheet.org)）。
 - Statcast 與 MLB Stats API 資料由 Major League Baseball / Baseball Savant 提供。
-- FanGraphs 與 Baseball Reference 仰賴網頁擷取且受 Cloudflare Turnstile 與嚴格頻率限制保護，存取屬於盡力而為（Best-Effort）。請設定合理的 `bref_requests_per_minute`、於受挑戰時藉由 `extra_headers` 傳入 `CF_CLEARANCE` / `CF_COOKIE`，或善用本地 Parquet 快取。
+- FanGraphs 與 Baseball Reference 仰賴網頁擷取且受 Cloudflare Turnstile 與嚴格頻率限制保護，存取屬於盡力而為（Best-Effort）。請透過 `BaseballClient(bref_requests_per_minute=10, extra_headers={"Cookie": "..."})` 設定頻率限制與通關 Cookie（或設定 `CF_CLEARANCE` / `CF_COOKIE` 環境變數），或善用本地 Parquet 快取。
 - Lahman 資料集為 Sean Lahman 維護之 Lahman's Baseball Database。
 
 ## 引用與授權

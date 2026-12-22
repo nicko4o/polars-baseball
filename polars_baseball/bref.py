@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
 import polars as pl
 
@@ -17,6 +17,27 @@ from polars_baseball.gateways.bref import BRefGateway
 
 if TYPE_CHECKING:
     from polars_baseball.client import BaseballClient
+
+_VALID_STAT_TYPES: Final[frozenset[str]] = frozenset({"batting", "pitching"})
+
+
+class BRefSplits(NamedTuple):
+    """Structured result for Baseball Reference player splits.
+
+    Attributes:
+        main: Primary platoon and situational splits table.
+        player_info: Single-row player metadata (Position, Bats, Throws).
+        by_level: Splits aggregated by opposition/level.
+    """
+
+    main: pl.DataFrame
+    player_info: pl.DataFrame
+    by_level: pl.DataFrame
+
+
+def _validate_stat_type(stat_type: str) -> None:
+    if stat_type not in _VALID_STAT_TYPES:
+        raise InvalidParameterError("stat_type must be either 'batting' or 'pitching'.")
 
 
 class BRefClient:
@@ -47,25 +68,27 @@ class BRefClient:
         self,
         player_id: str,
         year: int,
-        log_type: Literal["batting", "pitching"] = "batting",
+        stat_type: Literal["batting", "pitching"] = "batting",
     ) -> pl.DataFrame:
         """Fetch Baseball Reference single-season game logs for a player."""
         if not player_id:
             raise InvalidParameterError("player_id must not be empty.")
-        if log_type not in ("batting", "pitching"):
-            raise InvalidParameterError("log_type must be either 'batting' or 'pitching'.")
-        return await self._gateway.get_game_logs(player_id, year, log_type)
+        _validate_stat_type(stat_type)
+        return await self._gateway.get_game_logs(player_id, year, stat_type)
 
     async def splits(
         self,
         player_id: str,
         year: int | None = None,
-        pitching: bool = False,
-    ) -> list[pl.DataFrame]:
+        stat_type: Literal["batting", "pitching"] = "batting",
+    ) -> BRefSplits:
         """Fetch Baseball Reference platoon/situational splits for a player."""
         if not player_id:
             raise InvalidParameterError("player_id must not be empty.")
-        df_main, player_info, df_level = await self._gateway.get_splits(player_id, year, pitching)
+        _validate_stat_type(stat_type)
+        df_main, player_info, df_level = await self._gateway.get_splits(
+            player_id, year, pitching=(stat_type == "pitching")
+        )
         df_info = pl.DataFrame(
             {
                 "Position": [player_info.get("Position", "")],
@@ -73,7 +96,7 @@ class BRefClient:
                 "Throws": [player_info.get("Throws", "")],
             }
         )
-        return [df_main, df_info, df_level]
+        return BRefSplits(main=df_main, player_info=df_info, by_level=df_level)
 
 
-__all__ = ["BRefClient"]
+__all__ = ["BRefClient", "BRefSplits"]
