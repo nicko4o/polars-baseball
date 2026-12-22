@@ -1,8 +1,9 @@
 import polars as pl
 import pytest
 
+from polars_baseball._mlb._film_room import film_room_cache_key
 from polars_baseball.exceptions import InvalidParameterError, UpstreamParseError
-from polars_baseball.mlb import FilmRoomQueryBuilder, film_room_cache_key
+from polars_baseball.mlb import FilmRoomQueryBuilder
 from polars_baseball.parsers.film_room import FILM_ROOM_SCHEMA, parse_film_room_search
 
 

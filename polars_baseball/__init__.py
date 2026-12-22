@@ -24,7 +24,7 @@ from polars_baseball.exceptions import (
     UpstreamUnavailableError,
 )
 
-__version__ = "0.31.3"
+__version__ = "1.0.0"
 
 _logging.getLogger("polars_baseball").addHandler(_logging.NullHandler())
 
