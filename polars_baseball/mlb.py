@@ -12,7 +12,6 @@ from polars_baseball._mlb import (
     MlbPeopleMixin,
     MlbScheduleMixin,
     MlbStatsMixin,
-    film_room_cache_key,
 )
 from polars_baseball.gateways.film_room import FilmRoomGateway
 from polars_baseball.gateways.mlb import MlbStatsGateway
@@ -40,5 +39,4 @@ class MlbClient(
 __all__ = [
     "FilmRoomQueryBuilder",
     "MlbClient",
-    "film_room_cache_key",
 ]
