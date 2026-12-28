@@ -42,6 +42,7 @@ SAVANT_STATCAST_SEARCH_URL = f"{SAVANT_ROOT}/statcast_search/csv"
 SAVANT_GAMEFEED_URL = f"{SAVANT_ROOT}/gf"
 FG_LEADERS_URL = f"{FG_ROOT}/leaders.aspx"
 FG_SEASON_SCHEDULE_URL = f"{FG_ROOT}/api/scores/season-schedule"
+FG_PAYROLL_URL_TEMPLATE = f"{FG_ROOT}/roster-resource/payroll/{{team_slug}}"
 BREF_GAME_LOGS_URL = f"{BREF_ROOT}/players/gl.fcgi"
 BREF_SPLITS_URL = f"{BREF_ROOT}/players/split.fcgi"
 RETROSHEET_GAMELOG_URL = f"{RETROSHEET_ROOT}/master/gamelog/GL{{}}.TXT"
@@ -91,6 +92,8 @@ FUZZY_MATCH_CUTOFF: float = 0.5
 
 FG_MAX_RESULTS: int = 1_000_000
 FG_ACTIVE_SEASON_CACHE_TTL: timedelta = timedelta(days=1)
+FG_PAYROLL_FIRST_YEAR: int = 2020
+FG_PAYROLL_CONCURRENCY_LIMIT: int = 5
 
 LAHMAN_ARCHIVE_URL = f"{GITHUB_ROOT}/cbwinslow/baseballdatabank/archive/refs/heads/master.zip"
 CHADWICK_REGISTER_ARCHIVE_URL = f"{GITHUB_ROOT}/{CHADWICK_ORG}/register/archive/refs/heads/master.zip"
