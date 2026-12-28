@@ -3,17 +3,25 @@
 from __future__ import annotations
 
 import enum
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import polars as pl
 
+from polars_baseball._concurrency import bounded_gather
 from polars_baseball._config import (
     FG_ACTIVE_SEASON_CACHE_TTL,
     FG_LEADERS_URL,
     FG_MAX_RESULTS,
+    FG_PAYROLL_CONCURRENCY_LIMIT,
+    FG_PAYROLL_FIRST_YEAR,
+)
+from polars_baseball._schemas.fangraphs import (
+    FANGRAPHS_CONTRACT_YEARS_SCHEMA,
+    FANGRAPHS_CONTRACTS_SCHEMA,
+    FANGRAPHS_TEAM_PAYROLL_SCHEMA,
 )
 from polars_baseball._season import most_recent_season
 from polars_baseball.enums.fangraphs import (
@@ -82,6 +90,39 @@ _FG_TEAM_SLUGS: dict[int, tuple[str, ...]] = {
     28: ("cardinals", "st-louis-cardinals"),
     29: ("padres", "san-diego-padres"),
     30: ("giants", "san-francisco-giants"),
+}
+
+_FG_TEAM_CANONICAL_ABBR: dict[int, str] = {
+    1: "LAA",
+    2: "BAL",
+    3: "BOS",
+    4: "CHW",
+    5: "CLE",
+    6: "DET",
+    7: "KCR",
+    8: "MIN",
+    9: "NYY",
+    10: "ATH",
+    11: "SEA",
+    12: "TBR",
+    13: "TEX",
+    14: "TOR",
+    15: "ARI",
+    16: "ATL",
+    17: "CHC",
+    18: "CIN",
+    19: "COL",
+    20: "MIA",
+    21: "HOU",
+    22: "LAD",
+    23: "MIL",
+    24: "WSN",
+    25: "NYM",
+    26: "PHI",
+    27: "PIT",
+    28: "STL",
+    29: "SDP",
+    30: "SFG",
 }
 
 _FG_TEAM_ABBRS: dict[str, int] = {
@@ -366,6 +407,50 @@ def _resolve_fg_cache_max_age(end_season: int, cache_max_age: timedelta | None) 
     if end_season >= most_recent_season():
         return FG_ACTIVE_SEASON_CACHE_TTL
     return None
+
+
+@dataclass(frozen=True)
+class _PayrollTarget:
+    team_id: int
+    team_slug: str
+    team_abbrev: str
+
+
+def _resolve_payroll_season(season: int | None) -> int:
+    target_season = season if season is not None else most_recent_season()
+    if target_season < FG_PAYROLL_FIRST_YEAR:
+        raise InvalidParameterError(
+            f"FanGraphs payroll is not available for season {target_season}. "
+            f"Minimum available season is {FG_PAYROLL_FIRST_YEAR}."
+        )
+    return target_season
+
+
+def _resolve_payroll_targets(team: str | int | None) -> list[_PayrollTarget]:
+    if team is None:
+        return [
+            _PayrollTarget(tid, _FG_TEAM_SLUGS[tid][0], _FG_TEAM_CANONICAL_ABBR[tid]) for tid in sorted(_FG_TEAM_SLUGS)
+        ]
+    tid = resolve_fangraphs_team_id(team)
+    return [_PayrollTarget(tid, _FG_TEAM_SLUGS[tid][0], _FG_TEAM_CANONICAL_ABBR[tid])]
+
+
+async def _gather_payroll_frames(
+    targets: list[_PayrollTarget],
+    fetcher: Callable[[_PayrollTarget], Awaitable[pl.DataFrame]],
+    empty_schema: dict[str, pl.DataType | type[pl.DataType]],
+) -> pl.DataFrame:
+    if len(targets) == 1:
+        return await fetcher(targets[0])
+
+    frames = await bounded_gather(
+        [lambda t=target: fetcher(t) for target in targets],
+        FG_PAYROLL_CONCURRENCY_LIMIT,
+    )
+    non_empty = [df for df in frames if not df.is_empty()]
+    if not non_empty:
+        return pl.DataFrame(schema=empty_schema)
+    return pl.concat(non_empty, how="vertical")
 
 
 @dataclass(frozen=True)
@@ -900,6 +985,132 @@ class FanGraphsClient:
             team_id,
             max_age=effective_max_age,
             force_update=force_update,
+        )
+
+    async def contracts(
+        self,
+        team: str | int | None = None,
+        season: int | None = None,
+        *,
+        force_update: bool = False,
+        cache_max_age: timedelta | None = None,
+    ) -> pl.DataFrame:
+        """Fetch multi-year MLB player contract summaries from FanGraphs RosterResource.
+
+        Args:
+            team: Team identifier (slug, abbreviation, or FanGraphs team id 1-30).
+                If None, fetches all 30 MLB clubs concurrently.
+            season: Target season year (>= 2020). Defaults to the most recent season.
+            force_update: If True, bypass cached responses and fetch fresh data.
+            cache_max_age: Optional explicit cache lifetime. Defaults to 24h for active/future seasons.
+
+        Returns:
+            A Polars DataFrame with one row per player contract (including guaranteed,
+            arbitration, pre-arbitration, non-40-man, and future extension entries).
+
+        Notes:
+            - ``cbt_hit`` and ``season_salary`` are ``null`` for future contracts that have no
+              row for ``season``.
+            - ``years_remaining`` counts guaranteed seasons only (excluding option years).
+            - When a contract has multiple options, ``option_type`` / ``option_year`` report
+              the earliest option year ``>= season``; ``option_summary`` retains the full text.
+            - ``has_player_option`` is derived from ``contractYears`` because FanGraphs does not
+              expose a summary boolean for player options. ``free_agent_year`` is ``null`` when
+              no trailing ``FREE AGENT`` row is present.
+        """
+        target_season = _resolve_payroll_season(season)
+        targets = _resolve_payroll_targets(team)
+        effective_max_age = _resolve_fg_cache_max_age(target_season, cache_max_age)
+        return await _gather_payroll_frames(
+            targets,
+            lambda t: self._gateway.get_contracts(
+                t.team_id,
+                t.team_slug,
+                t.team_abbrev,
+                target_season,
+                max_age=effective_max_age,
+                force_update=force_update,
+            ),
+            FANGRAPHS_CONTRACTS_SCHEMA,
+        )
+
+    async def contract_years(
+        self,
+        team: str | int | None = None,
+        season: int | None = None,
+        *,
+        force_update: bool = False,
+        cache_max_age: timedelta | None = None,
+    ) -> pl.DataFrame:
+        """Fetch year-by-year MLB player contract breakdowns from FanGraphs RosterResource.
+
+        Args:
+            team: Team identifier (slug, abbreviation, or FanGraphs team id 1-30).
+                If None, fetches all 30 MLB clubs concurrently.
+            season: Target payroll sheet year (>= 2020). Defaults to the most recent season.
+                All contract years embedded on that sheet are returned (filter by the
+                ``season`` column if you need a single year).
+            force_update: If True, bypass cached responses and fetch fresh data.
+            cache_max_age: Optional explicit cache lifetime. Defaults to 24h for active/future seasons.
+
+        Returns:
+            A Polars DataFrame with one row per player-contract-season, including base salary,
+            prorated signing bonus, CBT hit, option buyouts, and arbitration projections.
+        """
+        target_season = _resolve_payroll_season(season)
+        targets = _resolve_payroll_targets(team)
+        effective_max_age = _resolve_fg_cache_max_age(target_season, cache_max_age)
+        return await _gather_payroll_frames(
+            targets,
+            lambda t: self._gateway.get_contract_years(
+                t.team_id,
+                t.team_slug,
+                t.team_abbrev,
+                target_season,
+                max_age=effective_max_age,
+                force_update=force_update,
+            ),
+            FANGRAPHS_CONTRACT_YEARS_SCHEMA,
+        )
+
+    async def team_payroll(
+        self,
+        team: str | int | None = None,
+        season: int | None = None,
+        *,
+        all_years: bool = False,
+        force_update: bool = False,
+        cache_max_age: timedelta | None = None,
+    ) -> pl.DataFrame:
+        """Fetch MLB team payroll and CBT luxury tax totals from FanGraphs RosterResource.
+
+        Args:
+            team: Team identifier (slug, abbreviation, or FanGraphs team id 1-30).
+                If None, fetches all 30 MLB clubs concurrently.
+            season: Target season year (>= 2020). Defaults to the most recent season.
+            all_years: If True, return all historical and future commitment seasons from
+                the payroll sheet instead of filtering to ``season``.
+            force_update: If True, bypass cached responses and fetch fresh data.
+            cache_max_age: Optional explicit cache lifetime. Defaults to 24h for active/future seasons.
+
+        Returns:
+            A Polars DataFrame containing team payroll breakdowns and estimated CBT figures.
+        """
+        target_season = _resolve_payroll_season(season)
+        targets = _resolve_payroll_targets(team)
+        effective_max_age = _resolve_fg_cache_max_age(target_season, cache_max_age)
+        return await _gather_payroll_frames(
+            targets,
+            lambda t: self._gateway.get_team_payroll(
+                t.team_id,
+                t.team_slug,
+                t.team_abbrev,
+                target_season,
+                all_years=all_years,
+                max_age=effective_max_age,
+                force_update=force_update,
+            ),
+            FANGRAPHS_TEAM_PAYROLL_SCHEMA,
         )
 
 

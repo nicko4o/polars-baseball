@@ -3,7 +3,7 @@
 
 # FanGraphs
 
-Retrieves player and team leaderboards (`batting`, `pitching`, `fielding`, `team_*`, `season_schedule`, `leaderboard`) from FanGraphs.
+Retrieves player and team leaderboards (`batting`, `pitching`, `fielding`, `team_*`, `season_schedule`, `leaderboard`) and RosterResource contract/payroll data (`contracts`, `contract_years`, `team_payroll`) from FanGraphs.
 
 ## Leaderboard Filtering (`filters`)
 
@@ -37,9 +37,17 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
+## Contracts and Payroll (`contracts`, `contract_years`, `team_payroll`)
+
+All three methods share the cached FanGraphs RosterResource payroll page per `(team, season)` (available from `2020` onward) and return monetary fields as `Float64` to preserve decimal AAV and CBT figures:
+
+- **Nominal cash salary (`season_salary`, `salary`, `base_salary`)**: Scheduled face-value compensation for the season (including deferred portions).
+- **AAV / CBT hit (`aav`, `cbt_hit`)**: Average annual value used for Competitive Balance Tax (luxury tax) accounting. For contracts with deferred payments, FanGraphs reports the present-value (deferred-adjusted) figure rather than the nominal salary (for example, Shohei Ohtani's `$70M` nominal salary vs. `~$46.1M` AAV / CBT hit). Deferral details are preserved in `payroll_note`.
+- **Future contracts & `contract_years` scope**: All roster entries (guaranteed, arbitration, pre-arbitration, non-40-man, and future extensions) are retained with explicit `payroll_type`, `contract_type`, and `is_future_contract` columns. For future contracts without a row for the requested `season`, `season_salary` and `cbt_hit` are `null`. `contract_years()` returns all contract years embedded on the fetched sheet, and `team_payroll()` filters to `season` unless `all_years=True`.
+
 ## Available Methods
 
-`batting`, `fielding`, `leaderboard`, `pitching`, `season_schedule`, `team_batting`, `team_fielding`, `team_pitching`, `team_relievers`, `team_starters`.
+`batting`, `contract_years`, `contracts`, `fielding`, `leaderboard`, `pitching`, `season_schedule`, `team_batting`, `team_fielding`, `team_payroll`, `team_pitching`, `team_relievers`, `team_starters`.
 
 ## API Reference
 
