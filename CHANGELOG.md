@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- Added `client.fangraphs.contracts(team=None, season=None)` to fetch multi-year MLB player contract summaries from FanGraphs RosterResource (including guaranteed, arbitration, pre-arbitration, non-40-man, and future extension deals, with `aav`, `cbt_hit`, `season_salary`, `has_ntc`, option flags, and `payroll_note`).
+- Added `client.fangraphs.contract_years(team=None, season=None)` to fetch year-by-year salary, prorated signing bonus, CBT hit, option buyout, and arbitration projection breakdowns from the requested payroll sheet.
+- Added `client.fangraphs.team_payroll(team=None, season=None, all_years=False)` to fetch team-level payroll and estimated CBT luxury tax totals (supporting both single-team and concurrent league-wide queries).
+
 ## [1.0.0] - 2026-12-23
 
 ### Added
