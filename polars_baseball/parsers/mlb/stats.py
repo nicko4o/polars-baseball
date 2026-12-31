@@ -134,11 +134,8 @@ def parse_pitch_arsenal(split: JsonObject, person_id: int, season: int) -> Pitch
     percentage = to_float(stat.get("percentage"))
     average_speed = to_float(stat.get("averageSpeed"))
 
-    if code is None or description is None or percentage is None or average_speed is None:
-        raise UpstreamParseError(
-            f"Pitch arsenal missing core fields: code={code}, description={description}, "
-            f"percentage={stat.get('percentage')}, averageSpeed={stat.get('averageSpeed')}"
-        )
+    if code is None:
+        raise UpstreamParseError(f"Pitch arsenal missing core field 'code' for person_id={person_id}, season={season}")
 
     return cast(
         PitchArsenalDict,
@@ -215,11 +212,13 @@ def parse_mlb_pitch_arsenal(data: JsonObject, person_id: int, season: int) -> pl
     """Parse pitch arsenal data from MLB Stats API /people/{id}/stats response.
 
     Filters for splits where type.displayName is "pitchArsenal".
-    Each split must contain core pitch fields or raises UpstreamParseError.
+    Each split must contain a stat dict with a pitch type code or raises
+    UpstreamParseError. Missing description, percentage, or averageSpeed
+    values are preserved as nulls.
 
     Note:
         Raises UpstreamParseError if a pitch arsenal entry is missing
-        code, description, percentage, or averageSpeed.
+        stat or pitch type code.
     """
     stats = data.get("stats", [])
     if not isinstance(stats, list):

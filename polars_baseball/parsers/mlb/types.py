@@ -215,6 +215,8 @@ class DraftPickDict(TypedDict):
     teamName: str | None
     signingBonus: int | None
     homeSchool: str | None
+    isDrafted: bool | None
+    isPass: bool | None
 
 
 class PitchArsenalDict(TypedDict):

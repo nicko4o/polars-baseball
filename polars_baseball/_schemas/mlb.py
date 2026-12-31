@@ -259,7 +259,7 @@ MLB_STAT_LEADERS_TYPES: Final[dict[str, pl.DataType | type[pl.DataType]]] = {
     "statGroup": pl.String,
 }
 
-MLB_DRAFT_REQUIRED: Final[tuple[str, ...]] = ("year", "round", "pickNumber", "playerName")
+MLB_DRAFT_REQUIRED: Final[tuple[str, ...]] = ("year", "round", "pickNumber")
 MLB_DRAFT_TYPES: Final[dict[str, pl.DataType | type[pl.DataType]]] = {
     "year": pl.Int64,
     "round": pl.String,
@@ -271,9 +271,11 @@ MLB_DRAFT_TYPES: Final[dict[str, pl.DataType | type[pl.DataType]]] = {
     "teamName": pl.String,
     "signingBonus": pl.Int64,
     "homeSchool": pl.String,
+    "isDrafted": pl.Boolean,
+    "isPass": pl.Boolean,
 }
 
-MLB_PITCH_ARSENAL_REQUIRED: Final[tuple[str, ...]] = ("personId", "season", "pitchTypeCode", "pitchTypeName")
+MLB_PITCH_ARSENAL_REQUIRED: Final[tuple[str, ...]] = ("personId", "season", "pitchTypeCode")
 MLB_PITCH_ARSENAL_TYPES: Final[dict[str, pl.DataType | type[pl.DataType]]] = {
     "personId": pl.Int64,
     "season": pl.Int64,
@@ -283,7 +285,7 @@ MLB_PITCH_ARSENAL_TYPES: Final[dict[str, pl.DataType | type[pl.DataType]]] = {
     "averageSpeed": pl.Float64,
 }
 
-MLB_TRANSACTIONS_REQUIRED: Final[tuple[str, ...]] = ("id", "date", "description", "typeCode", "typeDesc")
+MLB_TRANSACTIONS_REQUIRED: Final[tuple[str, ...]] = ("id", "date", "typeCode")
 MLB_TRANSACTIONS_TYPES: Final[dict[str, pl.DataType | type[pl.DataType]]] = {
     "id": pl.Int64,
     "date": pl.String,
