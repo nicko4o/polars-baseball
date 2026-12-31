@@ -20,9 +20,9 @@ def parse_draft_pick(pick: JsonObject, year: int) -> DraftPickDict:
     pick_num = to_int(pick.get("pickNumber"))
     player_name = person.get("fullName")
 
-    if round_val is None or pick_num is None or player_name is None:
+    if round_val is None or pick_num is None:
         raise UpstreamParseError(
-            f"Draft pick missing core fields: round={round_val}, pickNumber={pick.get('pickNumber')}, playerName={player_name}"
+            f"Draft pick missing core fields: round={round_val}, pickNumber={pick.get('pickNumber')}"
         )
 
     return cast(
@@ -38,6 +38,8 @@ def parse_draft_pick(pick: JsonObject, year: int) -> DraftPickDict:
             "teamName": team.get("name"),
             "signingBonus": pick.get("signingBonus"),
             "homeSchool": school.get("name"),
+            "isDrafted": pick.get("isDrafted"),
+            "isPass": pick.get("isPass"),
         },
     )
 
@@ -46,12 +48,13 @@ def parse_mlb_draft(data: JsonObject, year: int) -> pl.DataFrame:
     """Parse draft picks from MLB Stats API /draft response.
 
     Navigates drafts.rounds[].picks[] to extract each draft pick. Each
-    pick must have round, pickNumber, and playerName or raises
-    UpstreamParseError.
+    pick must have round and pickNumber or raises UpstreamParseError.
+    Incomplete historical slots lacking person data are preserved with
+    null player fields alongside isDrafted/isPass metadata.
 
     Note:
-        Raises UpstreamParseError when a draft pick is missing any
-        required core field.
+        Raises UpstreamParseError when a draft pick is missing round or
+        pickNumber.
     """
     drafts = safe_child_dict(data, "drafts")
     rounds = drafts.get("rounds", [])

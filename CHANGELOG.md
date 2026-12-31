@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added nullable `isDrafted` and `isPass` boolean columns to `client.mlb.draft()`.
+
+### Fixed
+
+- Fixed `client.mlb.draft()`, `client.mlb.pitch_arsenal()`, and `client.mlb.transactions()` aborting the entire response when a single historical record omits non-identity fields (for example, the 2011 MLB Draft round 24 pick 724 lacking a `person` object). Incomplete rows are now preserved with `null` values for missing non-identity fields instead of raising `UpstreamParseError`.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

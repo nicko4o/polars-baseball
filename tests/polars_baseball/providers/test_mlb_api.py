@@ -1604,6 +1604,112 @@ async def test_mlb_transactions_fail_fast() -> None:
         await mlb_transactions(date="2024-05-01", context=ctx)
 
 
+@pytest.mark.asyncio
+async def test_mlb_draft_allows_missing_person() -> None:
+    payload = {
+        "drafts": {
+            "rounds": [
+                {
+                    "round": "24",
+                    "picks": [
+                        {
+                            "pickRound": "24",
+                            "pickNumber": 723,
+                            "roundPickNumber": 2,
+                            "person": {"id": 600001, "fullName": "Jane Doe"},
+                            "team": {"id": 109, "name": "Arizona Diamondbacks"},
+                            "isDrafted": True,
+                            "isPass": False,
+                        },
+                        {
+                            "pickRound": "24",
+                            "pickNumber": 724,
+                            "roundPickNumber": 3,
+                            "team": {"id": 109, "name": "Arizona Diamondbacks"},
+                            "isDrafted": True,
+                            "isPass": False,
+                        },
+                        {
+                            "pickRound": "24",
+                            "pickNumber": 725,
+                            "roundPickNumber": 4,
+                            "team": {"id": 110, "name": "Baltimore Orioles"},
+                            "isDrafted": False,
+                            "isPass": True,
+                        },
+                    ],
+                }
+            ]
+        }
+    }
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text = AsyncMock(return_value=json.dumps(payload))
+    ctx = BaseballClient(http=mock_http)
+
+    df = await mlb_draft(year=2011, context=ctx)
+    assert df.height == 3
+    assert df["pickNumber"].to_list() == [723, 724, 725]
+    assert df["playerName"].to_list() == ["Jane Doe", None, None]
+    assert df["playerId"].to_list() == [600001, None, None]
+    assert df["isDrafted"].to_list() == [True, True, False]
+    assert df["isPass"].to_list() == [False, False, True]
+
+
+@pytest.mark.asyncio
+async def test_mlb_pitch_arsenal_allows_missing_optional_fields() -> None:
+    payload = {
+        "stats": [
+            {
+                "type": {"displayName": "pitchArsenal"},
+                "splits": [
+                    {"stat": {"type": {"code": "FF"}}},
+                    {
+                        "stat": {
+                            "type": {"code": "SL", "description": "Slider"},
+                            "percentage": 30.0,
+                            "averageSpeed": 85.4,
+                        }
+                    },
+                ],
+            }
+        ]
+    }
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text = AsyncMock(return_value=json.dumps(payload))
+    ctx = BaseballClient(http=mock_http)
+
+    df = await mlb_pitch_arsenal(person_id=545361, season=2024, context=ctx)
+    assert df.height == 2
+    assert df["pitchTypeCode"].to_list() == ["FF", "SL"]
+    assert df["pitchTypeName"].to_list() == [None, "Slider"]
+    assert df["percentage"].to_list() == [None, 30.0]
+    assert df["averageSpeed"].to_list() == [None, 85.4]
+
+
+@pytest.mark.asyncio
+async def test_mlb_transactions_allows_missing_descriptions() -> None:
+    payload = {
+        "transactions": [
+            {
+                "id": 99999,
+                "date": "2024-05-01",
+                "typeCode": "TR",
+            }
+        ]
+    }
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text = AsyncMock(return_value=json.dumps(payload))
+    ctx = BaseballClient(http=mock_http)
+
+    df = await mlb_transactions(date="2024-05-01", context=ctx)
+    assert df.height == 1
+    assert df["id"][0] == 99999
+    assert df["date"][0] == "2024-05-01"
+    assert df["typeCode"][0] == "TR"
+    assert df["description"][0] is None
+    assert df["typeDesc"][0] is None
+
+
 _MOCK_LINESCORE_JSON = {
     "innings": [
         {

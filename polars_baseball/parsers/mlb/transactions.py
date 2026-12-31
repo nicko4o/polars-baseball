@@ -18,10 +18,9 @@ def parse_transaction(tx: JsonObject) -> TransactionDict:
     type_code = tx.get("typeCode")
     type_desc = tx.get("typeDesc")
 
-    if tx_id_int is None or date is None or description is None or type_code is None or type_desc is None:
+    if tx_id_int is None or date is None or type_code is None:
         raise UpstreamParseError(
-            f"Transaction missing core fields: id={tx.get('id')}, date={date}, description={description}, "
-            f"typeCode={type_code}, typeDesc={type_desc}"
+            f"Transaction missing core fields: id={tx.get('id')}, date={date}, typeCode={type_code}"
         )
 
     person = safe_child_dict(tx, "person")
@@ -38,9 +37,9 @@ def parse_transaction(tx: JsonObject) -> TransactionDict:
             "date": str(date),
             "effectiveDate": str(effective_date) if effective_date is not None else None,
             "resolutionDate": str(resolution_date) if resolution_date is not None else None,
-            "description": str(description),
+            "description": str(description) if description is not None else None,
             "typeCode": str(type_code),
-            "typeDesc": str(type_desc),
+            "typeDesc": str(type_desc) if type_desc is not None else None,
             "playerId": person.get("id"),
             "playerName": person.get("fullName"),
             "fromTeamId": from_team.get("id"),
@@ -54,13 +53,14 @@ def parse_transaction(tx: JsonObject) -> TransactionDict:
 def parse_mlb_transactions(data: JsonObject) -> pl.DataFrame:
     """Parse transactions from MLB Stats API /transactions response.
 
-    Each transaction must have core fields (id, date, description,
-    typeCode, typeDesc) or raises UpstreamParseError. Person, fromTeam,
-    and toTeam sub-objects are flattened into the row.
+    Each transaction must have core fields (id, date, typeCode) or raises
+    UpstreamParseError. Missing description or typeDesc values are
+    preserved as nulls. Person, fromTeam, and toTeam sub-objects are
+    flattened into the row.
 
     Note:
-        Raises UpstreamParseError when a transaction is missing any
-        required core field.
+        Raises UpstreamParseError when a transaction is missing id, date,
+        or typeCode.
     """
     transactions = data.get("transactions", [])
     if not isinstance(transactions, list) or not transactions:
