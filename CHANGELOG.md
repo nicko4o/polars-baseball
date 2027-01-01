@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2027-01-02
+
+### Fixed
+
+- Fixed `client.savant.pitch_tempo(year, min_pitches=...)` returning the latest-season snapshot for every historical year and ignoring `min_pitches` by sending Baseball Savant's expected `season_start`, `season_end`, and `n` query parameters (#217).
+- Fixed cross-season schema drift (`Null` / `Int64` / `Float64`) in FanGraphs leaderboard endpoints (`team_batting`, `team_pitching`, `batting`, `pitching`, and `fielding`) that broke multi-year Parquet scans with `SchemaError` (#218). String columns stay `String`, identifier/season/age columns stay `Int64`, and all other numeric or all-null columns are normalized to `Float64` (including when reading previously cached Parquet files). If downstream code strictly requires `Int64` for counting stats (such as `G`, `PA`, or `HR`), cast them explicitly.
+
 ## [1.2.0] - 2027-01-01
 
 ### Added
