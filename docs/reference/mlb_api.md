@@ -1,12 +1,16 @@
-> [!NOTE]
-> All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
+---
+description: "Async Python wrapper for the official MLB Stats API and Film Room: schedules, rosters, boxscores, play-by-play, standings, and draft data."
+---
+
+!!! note
+    All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
 
 # MLB Stats API
 
 Access official MLB Stats API endpoints (`statsapi.mlb.com`) and MLB Film Room video search via `client.mlb`.
 
-> [!TIP]
-> Player endpoints require numeric MLBAM `person_id` values. Use `await client.lookup.playerid_lookup("Ohtani", "Shohei")` to find `key_mlbam`.
+!!! tip
+    Player endpoints require numeric MLBAM `person_id` values. Use `await client.lookup.playerid_lookup("Ohtani", "Shohei")` to find `key_mlbam`.
 
 All endpoints enforce strict Polars schemas defined in [`polars_baseball/_schemas/mlb.py`](https://github.com/nicko4o/polars-baseball/blob/main/polars_baseball/_schemas/mlb.py).
 

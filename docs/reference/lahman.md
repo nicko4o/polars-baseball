@@ -1,5 +1,9 @@
-> [!NOTE]
-> All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
+---
+description: "Load Lahman historical MLB batting, pitching, fielding, teams, awards, and Hall of Fame tables as Polars DataFrames."
+---
+
+!!! note
+    All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
 
 # Lahman
 

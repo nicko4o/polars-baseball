@@ -7,13 +7,25 @@
 [![License](https://img.shields.io/pypi/l/polars-baseball.svg)](https://github.com/nicko4o/polars-baseball/blob/main/LICENSE)
 [![Downloads](https://img.shields.io/pypi/dm/polars-baseball.svg)](https://pypi.org/project/polars-baseball/)
 
-語言：[English](README.md) | [繁體中文](README.zh-TW.md)
+語言：[English](https://github.com/nicko4o/polars-baseball/blob/main/README.md) | [繁體中文](https://github.com/nicko4o/polars-baseball/blob/main/README.zh-TW.md)
 
 `polars-baseball` 是以 Polars 為核心、支援非同步（async-first）且具備完整型別標註的 Python 棒球資料擷取套件，直接將 Statcast、Baseball Savant、FanGraphs、Baseball Reference、Lahman、Retrosheet 與 MLB Stats API 資料轉為 `polars.DataFrame`，省去先經過 pandas 轉換的步驟。
 
 ## 核心設計
 
 所有公開網路資料擷取 API 皆為 `async def`，預設回傳 `polars.DataFrame`（特定端點如 `bref.splits()` 回傳 `BRefSplits`、`savant.scan_statcast()` 回傳 `pl.LazyFrame`）。透過 `BaseballClient` 可集中管理 HTTP 連線池、重試次數、請求頻率限制（`HttpClient`）以及本地 Parquet 快取，統一存取 7 大資料源（`savant`、`fangraphs`、`bref`、`mlb`、`retrosheet`、`lahman`、`lookup`）。
+
+## 支援資料源
+
+| 資料源 | Client 命名空間 | 涵蓋內容 |
+| --- | --- | --- |
+| Baseball Savant / Statcast | `client.savant` | 逐球 Statcast 資料、排行榜、球場因子、分區 Parquet 同步 |
+| MLB Stats API | `client.mlb` | 賽程、名單、Boxscore、逐球文字轉播、戰績、選秀、Film Room |
+| FanGraphs | `client.fangraphs` | 打擊／投球／守備／團隊排行榜、合約與薪資結構 |
+| Baseball Reference | `client.bref` | 每日 bWAR、逐場紀錄、Splits (`BRefSplits`) |
+| Lahman | `client.lahman` | MLB 歷史打擊、投球、守備、球隊與獎項資料表 |
+| Retrosheet | `client.retrosheet` | 事件檔、賽季與季後賽紀錄、名單與賽程 |
+| 球員與球隊 ID 查詢 | `client.lookup` | Chadwick register 跨平台 ID 對照（MLBAM、FanGraphs、BRef、Retrosheet） |
 
 ## 安裝
 
@@ -56,11 +68,11 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-可執行範例放在 [`examples/`](examples/)，互動式 Jupyter notebooks 放在 [`notebooks/`](notebooks/)：
+可執行範例放在 [`examples/`](https://github.com/nicko4o/polars-baseball/tree/main/examples)，互動式 Jupyter notebooks 放在 [`notebooks/`](https://github.com/nicko4o/polars-baseball/tree/main/notebooks)：
 
-- [`examples/statcast_pitch_mix.py`](examples/statcast_pitch_mix.py) / [`notebooks/statcast_pitch_mix_demo.ipynb`](notebooks/statcast_pitch_mix_demo.ipynb)
-- [`examples/fangraphs_leaderboard.py`](examples/fangraphs_leaderboard.py) / [`notebooks/fangraphs_leaderboard_demo.ipynb`](notebooks/fangraphs_leaderboard_demo.ipynb)
-- [`examples/mlb_schedule.py`](examples/mlb_schedule.py) / [`notebooks/mlb_schedule_demo.ipynb`](notebooks/mlb_schedule_demo.ipynb)
+- [`examples/statcast_pitch_mix.py`](https://github.com/nicko4o/polars-baseball/blob/main/examples/statcast_pitch_mix.py) / [`notebooks/statcast_pitch_mix_demo.ipynb`](https://github.com/nicko4o/polars-baseball/blob/main/notebooks/statcast_pitch_mix_demo.ipynb)
+- [`examples/fangraphs_leaderboard.py`](https://github.com/nicko4o/polars-baseball/blob/main/examples/fangraphs_leaderboard.py) / [`notebooks/fangraphs_leaderboard_demo.ipynb`](https://github.com/nicko4o/polars-baseball/blob/main/notebooks/fangraphs_leaderboard_demo.ipynb)
+- [`examples/mlb_schedule.py`](https://github.com/nicko4o/polars-baseball/blob/main/examples/mlb_schedule.py) / [`notebooks/mlb_schedule_demo.ipynb`](https://github.com/nicko4o/polars-baseball/blob/main/notebooks/mlb_schedule_demo.ipynb)
 
 ## Web 服務與高並行
 
@@ -113,9 +125,9 @@ python -m benchmarks run statcast_7day_cold [--baseline] [--fail-if-regression]
 
 ## 文件與專案治理
 
-- [文件首頁與 API 索引](docs/index.md)
-- [維護者指南](docs/MAINTAINING.md)
-- [貢獻指南](.github/CONTRIBUTING.md) · [資安漏洞通報政策](.github/SECURITY.md)
+- [文件首頁與 API 索引](https://nicko4o.github.io/polars-baseball/)
+- [維護者指南](https://github.com/nicko4o/polars-baseball/blob/main/docs/MAINTAINING.md)
+- [貢獻指南](https://github.com/nicko4o/polars-baseball/blob/main/.github/CONTRIBUTING.md) · [資安漏洞通報政策](https://github.com/nicko4o/polars-baseball/blob/main/.github/SECURITY.md)
 
 ## 資料來源聲明與防爬蟲限制
 
@@ -128,4 +140,4 @@ python -m benchmarks run statcast_7day_cold [--baseline] [--fail-if-regression]
 
 ## 引用與授權
 
-學術或專案引用請參考 [`CITATION.cff`](CITATION.cff)。本專案由 Nick 建立與維護，採用 [MIT License](LICENSE) 授權。
+學術或專案引用請參考 [`CITATION.cff`](https://github.com/nicko4o/polars-baseball/blob/main/CITATION.cff)。本專案由 Nick 建立與維護，採用 [MIT License](https://github.com/nicko4o/polars-baseball/blob/main/LICENSE) 授權。

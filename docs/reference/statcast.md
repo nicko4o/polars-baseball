@@ -1,19 +1,23 @@
-> [!NOTE]
-> All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
+---
+description: "Query Baseball Savant and Statcast pitch-level data, leaderboards, park factors, and partitioned Parquet datasets into Polars."
+---
+
+!!! note
+    All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
 
 # Baseball Savant / Statcast
 
 Access Statcast pitch-level queries, leaderboards, park factors, gamefeeds, and local partitioned Parquet datasets via `savant.SavantClient` (`client.savant`).
 
-> [!TIP]
-> Need a player's `key_mlbam`? Use `await client.lookup.playerid_lookup("Judge", "Aaron")`.
+!!! tip
+    Need a player's `key_mlbam`? Use `await client.lookup.playerid_lookup("Judge", "Aaron")`.
 
 ## Local Partitioned Dataset (`sync_statcast` / `scan_statcast`)
 
 `sync_statcast` scrapes full seasons into `{cache_dir}/compiled-datasets/statcast/year={year}/statcast.parquet`, and `scan_statcast` returns a `pl.LazyFrame` with predicate and projection pushdown.
 
-> [!NOTE]
-> `scan_statcast` raises `UpstreamUnavailableError` when a requested season has no local partition and `auto_download=False`. Requires a file-backed cache directory (`BaseballClient(cache_dir=Path)` or default cache).
+!!! note
+    `scan_statcast` raises `UpstreamUnavailableError` when a requested season has no local partition and `auto_download=False`. Requires a file-backed cache directory (`BaseballClient(cache_dir=Path)` or default cache).
 
 ## Spray Angle Calculation
 

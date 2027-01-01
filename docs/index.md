@@ -1,7 +1,11 @@
-> [!NOTE]
-> All public data-fetching APIs are asynchronous (`async def`). Use `await` inside an async environment (including Jupyter/IPython cells—do not wrap notebook calls in `asyncio.run()`), or `asyncio.run()` in standalone scripts.
->
-> Date parameters accept both `YYYY-MM-DD` strings and `datetime.date` objects.
+---
+description: "Documentation and API index for polars-baseball — a typed, async-first Python SDK for MLB, Statcast, FanGraphs, Baseball Reference, Lahman, and Retrosheet data in Polars."
+---
+
+!!! note
+    All public data-fetching APIs are asynchronous (`async def`). Use `await` inside an async environment (including Jupyter/IPython cells—do not wrap notebook calls in `asyncio.run()`), or `asyncio.run()` in standalone scripts.
+
+    Date parameters accept both `YYYY-MM-DD` strings and `datetime.date` objects.
 
 # Documentation
 

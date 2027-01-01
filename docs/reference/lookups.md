@@ -1,12 +1,16 @@
-> [!NOTE]
-> All public data-fetching APIs (except `team_ids`) are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
+---
+description: "Map player and team IDs across MLBAM, FanGraphs, Baseball Reference, and Retrosheet using the Chadwick register."
+---
+
+!!! note
+    All public data-fetching APIs (except `team_ids`) are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
 
 # Lookups & Mappings
 
 Resolves player IDs across MLBAM, Retrosheet, FanGraphs, and Baseball Reference (`KeyType`), and maps team IDs via `team_ids` (synchronous, backed by bundled CSV).
 
-> [!NOTE]
-> The first player lookup loads the register into memory. Call `client.lookup.reset()` to clear the in-memory table and reload fresh data on the next query.
+!!! note
+    The first player lookup loads the register into memory. Call `client.lookup.reset()` to clear the in-memory table and reload fresh data on the next query.
 
 ## Example
 
