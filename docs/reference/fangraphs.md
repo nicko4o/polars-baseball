@@ -2,10 +2,10 @@
 description: "Fetch FanGraphs batting, pitching, fielding, team leaderboards, and RosterResource contract/payroll data into Polars DataFrames."
 ---
 
+# FanGraphs
+
 !!! note
     All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
-
-# FanGraphs
 
 Retrieves player and team leaderboards (`batting`, `pitching`, `fielding`, `team_*`, `season_schedule`, `leaderboard`) and RosterResource contract/payroll data (`contracts`, `contract_years`, `team_payroll`) from FanGraphs.
 
@@ -51,7 +51,12 @@ All three methods share the cached FanGraphs RosterResource payroll page per `(t
 
 ## Available Methods
 
-`batting`, `contract_years`, `contracts`, `fielding`, `leaderboard`, `pitching`, `season_schedule`, `team_batting`, `team_fielding`, `team_payroll`, `team_pitching`, `team_relievers`, `team_starters`.
+| Category | Methods |
+| --- | --- |
+| Player leaderboards | `batting`, `pitching`, `fielding`, `leaderboard` |
+| Team leaderboards | `team_batting`, `team_pitching`, `team_fielding`, `team_starters`, `team_relievers` |
+| Contracts & payroll | `contracts`, `contract_years`, `team_payroll` |
+| Schedule | `season_schedule` |
 
 ## API Reference
 

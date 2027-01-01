@@ -82,7 +82,7 @@ client = BaseballClient(
 
 ## Deprecation Lifecycle
 
-Starting with `v1.0.0` (during `0.x` pre-1.0 development, breaking adjustments may be applied directly to converge the stable contract), when a public API method or parameter is scheduled for deprecation:
+When a public API method or parameter is scheduled for deprecation:
 
 1. **Announcement**: The symbol raises a `DeprecationWarning` (`stacklevel=2`) explaining the replacement method and scheduled removal version.
 2. **Horizon**: Deprecated symbols will survive for at least **one minor release** before removal.

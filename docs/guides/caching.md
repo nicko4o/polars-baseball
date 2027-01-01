@@ -87,8 +87,7 @@ async def lifespan(app: FastAPI):
         await app.state.pb_client.close()
 ```
 
-`POLARS_BASEBALL_CACHE_DIR` configures the default cache directory for file-backed operations.
-Call `BaseballClient.with_file_cache()` to enable file caching explicitly.
+Use `POLARS_BASEBALL_CACHE_DIR` to override the default XDG cache directory globally, or `BaseballClient.with_file_cache(Path)` to specify a dedicated directory per client instance.
 
 ## Cache Behavior
 

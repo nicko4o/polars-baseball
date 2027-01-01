@@ -2,10 +2,10 @@
 description: "Map player and team IDs across MLBAM, FanGraphs, Baseball Reference, and Retrosheet using the Chadwick register."
 ---
 
+# Lookups & Mappings
+
 !!! note
     All public data-fetching APIs (except `team_ids`) are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
-
-# Lookups & Mappings
 
 Resolves player IDs across MLBAM, Retrosheet, FanGraphs, and Baseball Reference (`KeyType`), and maps team IDs via `team_ids` (synchronous, backed by bundled CSV).
 
@@ -33,7 +33,10 @@ if __name__ == "__main__":
 
 ## Available Methods
 
-`chadwick_register`, `get_lookup_table`, `player_name_suggestions`, `player_search_list`, `playerid_lookup`, `playerid_reverse_lookup`, `reset`, `team_ids`.
+| Category | Methods |
+| --- | --- |
+| Player ID lookup | `playerid_lookup`, `playerid_reverse_lookup`, `player_name_suggestions`, `player_search_list` |
+| Register & teams | `chadwick_register`, `get_lookup_table`, `team_ids` (sync), `reset` (sync) |
 
 ## API Reference
 

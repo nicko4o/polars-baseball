@@ -2,10 +2,10 @@
 description: "Exception hierarchy, retry strategies, and FastAPI lifecycle patterns for resilient polars-baseball data pipelines."
 ---
 
+# Error Handling & Production Resilience
+
 !!! note
     All public exceptions inherit from `PolarsBaseballError`. Inspecting exception types allows application logic to distinguish between invalid caller parameters and upstream service issues.
-
-# Error Handling & Production Resilience
 
 This guide describes the exception hierarchy in `polars_baseball`, common error modes, and recommended patterns for handling errors in production services and data pipelines.
 

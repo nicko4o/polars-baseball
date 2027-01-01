@@ -2,10 +2,10 @@
 description: "Load Lahman historical MLB batting, pitching, fielding, teams, awards, and Hall of Fame tables as Polars DataFrames."
 ---
 
+# Lahman
+
 !!! note
     All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
-
-# Lahman
 
 Retrieves compiled Parquet tables from local cache or `POLARS_BASEBALL_DATASETS_URL`. When no compiled dataset root is configured, the gateway downloads and compiles the requested table from the upstream ZIP archive.
 
@@ -28,7 +28,13 @@ if __name__ == "__main__":
 
 ## Available Methods
 
-`all_star_full`, `appearances`, `awards_managers`, `awards_players`, `awards_share_managers`, `awards_share_players`, `batting`, `batting_post`, `college_playing`, `download`, `fielding`, `fielding_of`, `fielding_of_split`, `fielding_post`, `hall_of_fame`, `home_games`, `managers`, `managers_half`, `parks`, `people`, `pitching`, `pitching_post`, `salaries`, `schools`, `series_post`, `teams_core`, `teams_franchises`, `teams_half`, `teams_upstream`.
+| Category | Methods |
+| --- | --- |
+| Player & team stats | `batting`, `batting_post`, `pitching`, `pitching_post`, `fielding`, `fielding_of`, `fielding_of_split`, `fielding_post`, `appearances` |
+| Teams & parks | `teams_core`, `teams_franchises`, `teams_half`, `teams_upstream`, `home_games`, `parks`, `series_post` |
+| People & management | `people`, `managers`, `managers_half`, `college_playing`, `schools`, `salaries` |
+| Awards & honors | `all_star_full`, `awards_managers`, `awards_players`, `awards_share_managers`, `awards_share_players`, `hall_of_fame` |
+| Dataset archive | `download` |
 
 ## API Reference
 

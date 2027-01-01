@@ -2,10 +2,10 @@
 description: "Async Python wrapper for the official MLB Stats API and Film Room: schedules, rosters, boxscores, play-by-play, standings, and draft data."
 ---
 
+# MLB Stats API
+
 !!! note
     All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
-
-# MLB Stats API
 
 Access official MLB Stats API endpoints (`statsapi.mlb.com`) and MLB Film Room video search via `client.mlb`.
 
@@ -35,7 +35,13 @@ if __name__ == "__main__":
 
 ## Available Methods
 
-`divisions`, `draft`, `film_room_search`, `game_boxscore`, `game_boxscore_stats`, `game_context`, `game_feed_live`, `game_highlights`, `game_linescore`, `game_play_by_play`, `game_win_probability`, `leagues`, `people`, `people_awards`, `pitch_arsenal`, `player_stats`, `postseason_schedule`, `prospect_rankings`, `resolve_team_id`, `roster`, `schedule`, `standings`, `stat_leaders`, `team_stats`, `teams`, `top_prospects`, `transactions`, `venues`.
+| Category | Methods |
+| --- | --- |
+| Schedules & standings | `schedule`, `postseason_schedule`, `standings` |
+| Games & live feeds | `game_boxscore`, `game_boxscore_stats`, `game_context`, `game_feed_live`, `game_highlights`, `game_linescore`, `game_play_by_play`, `game_win_probability` |
+| Players & stats | `people`, `people_awards`, `player_stats`, `pitch_arsenal`, `stat_leaders`, `team_stats` |
+| Teams & taxonomy | `teams`, `resolve_team_id`, `roster`, `leagues`, `divisions`, `venues` |
+| Draft, transactions & video | `draft`, `transactions`, `prospect_rankings`, `top_prospects`, `film_room_search` |
 
 ## API Reference
 
