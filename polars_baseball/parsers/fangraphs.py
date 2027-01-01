@@ -10,6 +10,8 @@ from polars_baseball._schema_utils import validate_and_cast_schema
 from polars_baseball._schemas.fangraphs import (
     FANGRAPHS_CONTRACT_YEARS_SCHEMA,
     FANGRAPHS_CONTRACTS_SCHEMA,
+    FANGRAPHS_LEADERBOARD_INT_COLS,
+    FANGRAPHS_LEADERBOARD_STRING_COLS,
     FANGRAPHS_SCHEDULE_COLUMN_MAP,
     FANGRAPHS_SCHEDULE_REQUIRED,
     FANGRAPHS_SCHEDULE_TYPES,
@@ -72,6 +74,33 @@ def _find_query_by_key(queries: list[Mapping[str, object]], target_key: str) -> 
     return None
 
 
+def normalize_fangraphs_leaderboard_schema(df: pl.DataFrame) -> pl.DataFrame:
+    """Normalize FanGraphs leaderboard dtypes to prevent cross-season drift.
+
+    String identifier/label columns are cast to ``String``. Integer identifier/season
+    columns are cast to ``Int64`` when inferred as ``Null`` or another integer width.
+    All remaining ``Null``, integer, or non-Float64 float columns are cast to ``Float64``.
+    Returns the input DataFrame unchanged when empty or already normalized.
+    """
+    if df.is_empty():
+        return df
+
+    cast_exprs: list[pl.Expr] = []
+    for col, dtype in df.schema.items():
+        if col in FANGRAPHS_LEADERBOARD_STRING_COLS:
+            if dtype != pl.String:
+                cast_exprs.append(pl.col(col).cast(pl.String).alias(col))
+            continue
+        if col in FANGRAPHS_LEADERBOARD_INT_COLS:
+            if dtype == pl.Null or (dtype.is_integer() and dtype != pl.Int64):
+                cast_exprs.append(pl.col(col).cast(pl.Int64).alias(col))
+            continue
+        if dtype == pl.Null or dtype.is_integer() or (dtype.is_float() and dtype != pl.Float64):
+            cast_exprs.append(pl.col(col).cast(pl.Float64).alias(col))
+
+    return df.with_columns(cast_exprs) if cast_exprs else df
+
+
 class FangraphsHTMLParser(BaseParser):
     """Parse FanGraphs leaderboard HTML using __NEXT_DATA__ JSON embedded in the page.
 
@@ -104,7 +133,8 @@ class FangraphsHTMLParser(BaseParser):
             return pl.DataFrame()
 
         df = pl.DataFrame(player_data, infer_schema_length=None)
-        return FangraphsHTMLParser._clean_dataframe_html(df)
+        df = FangraphsHTMLParser._clean_dataframe_html(df)
+        return normalize_fangraphs_leaderboard_schema(df)
 
     @staticmethod
     def _extract_player_data(query: Mapping[str, object]) -> list[Mapping[str, object]]:

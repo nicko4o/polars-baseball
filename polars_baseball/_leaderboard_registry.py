@@ -129,7 +129,7 @@ LEADERBOARDS: dict[str, LeaderboardDef] = {
     ),
     "pitch_tempo": LeaderboardDef(
         path="/leaderboard/pitch-tempo",
-        params={"year": None, "min": None},
+        params={"season_start": None, "season_end": None, "n": None},
     ),
     "arm_strength": LeaderboardDef(
         path="/leaderboard/arm-strength",

@@ -220,7 +220,13 @@ class SavantLeaderboardMixin:
         min_pitches: int = SAVANT_DEFAULT_PITCH_TEMPO_MIN,
     ) -> pl.DataFrame:
         """Fetch pitch tempo leaderboard data."""
-        return await fetch_leaderboard("pitch_tempo", self._client, year=str(year), min=str(min_pitches))
+        return await fetch_leaderboard(
+            "pitch_tempo",
+            self._client,
+            season_start=str(year),
+            season_end=str(year),
+            n=str(min_pitches),
+        )
 
     async def bat_tracking(
         self,

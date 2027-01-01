@@ -14,6 +14,8 @@ from polars_baseball.fangraphs import (
     FanGraphsFilterOp,
     _serialize_filters,
 )
+from polars_baseball.gateways.fangraphs import FanGraphsGateway
+from polars_baseball.parsers.fangraphs import FangraphsHTMLParser
 
 
 def _load_mock_fg_schedule() -> str:
@@ -21,7 +23,7 @@ def _load_mock_fg_schedule() -> str:
     return path.read_text(encoding="utf-8")
 
 
-def _make_mock_fg_html() -> str:
+def _make_season_fg_html(rows: list[dict[str, object]], query_params: dict[str, object] | None = None) -> str:
     next_data = {
         "props": {
             "pageProps": {
@@ -30,43 +32,46 @@ def _make_mock_fg_html() -> str:
                         {
                             "queryKey": [
                                 "leaders/major-league/data",
-                                {"pos": "all", "stats": "bat", "qual": "y", "season": 2019},
+                                query_params if query_params is not None else {},
                             ],
-                            "state": {
-                                "data": {
-                                    "data": [
-                                        {
-                                            "Name": '<a href="/playerprofile.aspx?playerid=19755">Mike Trout</a>',
-                                            "Team": "LAA",
-                                            "playerid": 19755,
-                                            "Season": 2019,
-                                            "G": 134,
-                                            "HR": 45,
-                                            "WAR": 8.5,
-                                            "OPS": 1.083,
-                                        },
-                                        {
-                                            "Name": '<a href="/playerprofile.aspx?playerid=15640">Aaron Judge</a>',
-                                            "Team": "NYY",
-                                            "playerid": 15640,
-                                            "Season": 2019,
-                                            "G": 102,
-                                            "HR": 27,
-                                            "WAR": 5.2,
-                                            "OPS": 0.921,
-                                        },
-                                    ]
-                                }
-                            },
+                            "state": {"data": {"data": rows}},
                         }
                     ]
                 }
             }
         }
     }
-    json_str = json.dumps(next_data)
     return (
-        f'<html><head><script id="__NEXT_DATA__" type="application/json">{json_str}</script></head><body></body></html>'
+        f'<html><head><script id="__NEXT_DATA__" type="application/json">'
+        f"{json.dumps(next_data)}</script></head><body></body></html>"
+    )
+
+
+def _make_mock_fg_html() -> str:
+    return _make_season_fg_html(
+        [
+            {
+                "Name": '<a href="/playerprofile.aspx?playerid=19755">Mike Trout</a>',
+                "Team": "LAA",
+                "playerid": 19755,
+                "Season": 2019,
+                "G": 134,
+                "HR": 45,
+                "WAR": 8.5,
+                "OPS": 1.083,
+            },
+            {
+                "Name": '<a href="/playerprofile.aspx?playerid=15640">Aaron Judge</a>',
+                "Team": "NYY",
+                "playerid": 15640,
+                "Season": 2019,
+                "G": 102,
+                "HR": 27,
+                "WAR": 5.2,
+                "OPS": 0.921,
+            },
+        ],
+        query_params={"pos": "all", "stats": "bat", "qual": "y", "season": 2019},
     )
 
 
@@ -496,3 +501,57 @@ class TestConvenienceFunctionsWithFilters:
         _, kwargs = mock_cache.get_or_fetch.call_args
         assert kwargs["force_update"] is True
         assert kwargs["max_age"] == timedelta(hours=1)
+
+
+class TestFanGraphsLeaderboardSchemaNormalization:
+    def test_cross_season_parquet_scan_no_schema_error(self, tmp_path: Path) -> None:
+        parser = FangraphsHTMLParser()
+        seasons = {
+            2017: [{"Team": "NYY", "Season": 2017, "playerid": 9, "HR": 241, "rFTeamV": None, "AvgBatSpeed": None}],
+            2018: [{"Team": "NYY", "Season": 2018, "playerid": 9, "HR": 267, "rFTeamV": 0, "AvgBatSpeed": None}],
+            2023: [{"Team": "NYY", "Season": 2023, "playerid": 9, "HR": 219, "rFTeamV": 1.5, "AvgBatSpeed": 72.3}],
+        }
+        for season, rows in seasons.items():
+            df = parser.parse(_make_season_fg_html(rows))
+            assert df.schema["Team"] == pl.String
+            assert df.schema["Season"] == pl.Int64
+            assert df.schema["playerid"] == pl.Int64
+            assert df.schema["HR"] == pl.Float64
+            assert df.schema["rFTeamV"] == pl.Float64
+            assert df.schema["AvgBatSpeed"] == pl.Float64
+            part_dir = tmp_path / f"season={season}"
+            part_dir.mkdir(parents=True)
+            df.write_parquet(part_dir / "data.parquet")
+
+        merged = pl.read_parquet(str(tmp_path / "season=*" / "*.parquet"), hive_partitioning=True)
+        scanned = pl.scan_parquet(str(tmp_path / "season=*" / "*.parquet"), hive_partitioning=True).collect()
+        assert merged.height == 3
+        assert scanned.height == 3
+        assert merged.schema["rFTeamV"] == pl.Float64
+        assert merged.schema["AvgBatSpeed"] == pl.Float64
+
+    @pytest.mark.asyncio
+    async def test_gateway_normalizes_legacy_cached_df(self) -> None:
+        legacy_cached = pl.DataFrame(
+            {
+                "Name": ["Mike Trout"],
+                "Team": [None],
+                "playerid": [19755],
+                "Season": [2017],
+                "HR": [33],
+                "rFTeamV": [None],
+            }
+        )
+        mock_cache = MagicMock()
+        mock_cache.get_or_fetch = AsyncMock(return_value=legacy_cached)
+        client = BaseballClient(cache=mock_cache)
+        gateway = FanGraphsGateway(client)
+
+        df = await gateway.get_leaderboard("https://example.com", {"stats": "bat"})
+
+        assert df.schema["Name"] == pl.String
+        assert df.schema["Team"] == pl.String
+        assert df.schema["playerid"] == pl.Int64
+        assert df.schema["Season"] == pl.Int64
+        assert df.schema["HR"] == pl.Float64
+        assert df.schema["rFTeamV"] == pl.Float64
