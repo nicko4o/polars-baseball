@@ -364,8 +364,23 @@ async def test_pitch_tempo() -> None:
     ctx = BaseballClient(http=mock_http, cache=mock_cache)
 
     df = await statcast_pitch_tempo(2026, context=ctx)
+    called_url = mock_http.get_text.call_args.args[0]
+    called_params = mock_http.get_text.call_args.kwargs["params"]
+    assert "/leaderboard/pitch-tempo" in called_url
+    assert called_params["season_start"] == "2026"
+    assert called_params["season_end"] == "2026"
+    assert called_params["n"] == "250"
+    assert called_params["csv"] == "true"
+    assert "year" not in called_params
+    assert "min" not in called_params
     assert isinstance(df, pl.DataFrame)
     assert df.height == 2
+
+    await statcast_pitch_tempo(2021, min_pitches=500, context=ctx)
+    custom_params = mock_http.get_text.call_args.kwargs["params"]
+    assert custom_params["season_start"] == "2021"
+    assert custom_params["season_end"] == "2021"
+    assert custom_params["n"] == "500"
 
 
 @pytest.mark.asyncio
