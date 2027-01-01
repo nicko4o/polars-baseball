@@ -13,6 +13,7 @@ repos:
     rev: v0.13.0
     hooks:
       - id: markdownlint-cli2
+        language_version: "22.14.0"
         args: ["--fix"]
   - repo: local
     hooks:

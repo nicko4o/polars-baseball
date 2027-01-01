@@ -27,8 +27,10 @@ theme:
   features:
     - navigation.instant
     - navigation.tracking
+    - navigation.sections
     - navigation.top
     - navigation.expand
+    - toc.follow
     - content.code.copy
     - search.suggest
     - search.highlight
@@ -39,8 +41,12 @@ plugins:
       handlers:
         python:
           options:
-            show_source: true
+            show_source: false
             show_root_heading: true
+            heading_level: 3
+            separate_signature: true
+            show_signature_annotations: true
+            members_order: source
 
 markdown_extensions:
   - admonition
