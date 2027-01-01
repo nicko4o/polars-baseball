@@ -4,6 +4,37 @@ from typing import Final
 
 import polars as pl
 
+FANGRAPHS_LEADERBOARD_INT_COLS: Final[frozenset[str]] = frozenset(
+    {
+        "playerid",
+        "xMLBAMID",
+        "teamid",
+        "playerTeamId",
+        "Season",
+        "SeasonMin",
+        "SeasonMax",
+        "Age",
+    }
+)
+
+FANGRAPHS_LEADERBOARD_STRING_COLS: Final[frozenset[str]] = frozenset(
+    {
+        "Name",
+        "PlayerName",
+        "PlayerNameRoute",
+        "Team",
+        "TeamName",
+        "TeamNameAbb",
+        "Bats",
+        "Throws",
+        "AgeR",
+        "position",
+        "positionDB",
+        "Pos",
+        "Position",
+    }
+)
+
 # Mapping from FanGraphs API schedule fields to canonical snake_case column names
 FANGRAPHS_SCHEDULE_COLUMN_MAP: Final[dict[str, str]] = {
     "gamedate": "game_datetime",

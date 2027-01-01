@@ -10,6 +10,7 @@ from polars_baseball._config import FG_PAYROLL_URL_TEMPLATE, FG_SEASON_SCHEDULE_
 from polars_baseball.gateways.base import BaseGateway, _run_parser
 from polars_baseball.parsers.fangraphs import (
     FangraphsHTMLParser,
+    normalize_fangraphs_leaderboard_schema,
     parse_fangraphs_contract_years,
     parse_fangraphs_contracts,
     parse_fangraphs_season_schedule,
@@ -38,7 +39,7 @@ class FanGraphsGateway(BaseGateway):
         parser: FangraphsHTMLParser | None = None,
     ) -> pl.DataFrame:
         active_parser = parser or self._parser
-        return await self._fetch_cached_df(
+        df = await self._fetch_cached_df(
             url,
             params,
             parser=active_parser.parse,
@@ -47,6 +48,8 @@ class FanGraphsGateway(BaseGateway):
             force_update=force_update,
             error_msg="FanGraphs returned empty response.",
         )
+        # Re-normalize after cache lookup so legacy unnormalized Parquet caches align automatically.
+        return normalize_fangraphs_leaderboard_schema(df)
 
     async def get_season_schedule(
         self,
