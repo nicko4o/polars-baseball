@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/pypi/l/polars-baseball.svg)](https://github.com/nicko4o/polars-baseball/blob/main/LICENSE)
 [![Downloads](https://img.shields.io/pypi/dm/polars-baseball.svg)](https://pypi.org/project/polars-baseball/)
 
-Languages: [English](README.md) | [Traditional Chinese](README.zh-TW.md)
+Languages: [English](https://github.com/nicko4o/polars-baseball/blob/main/README.md) | [Traditional Chinese](https://github.com/nicko4o/polars-baseball/blob/main/README.zh-TW.md)
 
 `polars-baseball` is a typed, async-first Python library for retrieving baseball analytics data from Statcast, Baseball Savant, FanGraphs, Baseball Reference, Lahman, Retrosheet, and the MLB Stats API directly into `polars.DataFrame`.
 
@@ -15,6 +15,18 @@ Languages: [English](README.md) | [Traditional Chinese](README.zh-TW.md)
 
 - **Polars-native & Async-first**: Every network data-fetching API is `async def` and returns `polars.DataFrame` (or `BRefSplits` / `pl.LazyFrame` where documented).
 - **Unified Client**: `BaseballClient` manages HTTP connection pooling, retries, rate limiting (`HttpClient`), and optional local Parquet caching across 7 providers (`savant`, `fangraphs`, `bref`, `mlb`, `retrosheet`, `lahman`, `lookup`).
+
+## Supported Data Sources
+
+| Provider | Client Namespace | Coverage |
+| --- | --- | --- |
+| Baseball Savant / Statcast | `client.savant` | Pitch-level data, leaderboards, park factors, partitioned Parquet sync |
+| MLB Stats API | `client.mlb` | Schedules, rosters, boxscores, play-by-play, standings, draft, Film Room |
+| FanGraphs | `client.fangraphs` | Batting, pitching, fielding, team leaderboards, contracts & payroll |
+| Baseball Reference | `client.bref` | Daily bWAR, game logs, splits (`BRefSplits`) |
+| Lahman | `client.lahman` | Historical MLB batting, pitching, fielding, teams, awards tables |
+| Retrosheet | `client.retrosheet` | Event files, game logs, postseason logs, rosters, schedules |
+| Player & Team Lookups | `client.lookup` | Chadwick register ID mapping (MLBAM, FanGraphs, BRef, Retrosheet) |
 
 ## Installation
 
@@ -57,11 +69,11 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-Runnable scripts live in [`examples/`](examples/) and interactive notebooks in [`notebooks/`](notebooks/):
+Runnable scripts live in [`examples/`](https://github.com/nicko4o/polars-baseball/tree/main/examples) and interactive notebooks in [`notebooks/`](https://github.com/nicko4o/polars-baseball/tree/main/notebooks):
 
-- [`examples/statcast_pitch_mix.py`](examples/statcast_pitch_mix.py) / [`notebooks/statcast_pitch_mix_demo.ipynb`](notebooks/statcast_pitch_mix_demo.ipynb)
-- [`examples/fangraphs_leaderboard.py`](examples/fangraphs_leaderboard.py) / [`notebooks/fangraphs_leaderboard_demo.ipynb`](notebooks/fangraphs_leaderboard_demo.ipynb)
-- [`examples/mlb_schedule.py`](examples/mlb_schedule.py) / [`notebooks/mlb_schedule_demo.ipynb`](notebooks/mlb_schedule_demo.ipynb)
+- [`examples/statcast_pitch_mix.py`](https://github.com/nicko4o/polars-baseball/blob/main/examples/statcast_pitch_mix.py) / [`notebooks/statcast_pitch_mix_demo.ipynb`](https://github.com/nicko4o/polars-baseball/blob/main/notebooks/statcast_pitch_mix_demo.ipynb)
+- [`examples/fangraphs_leaderboard.py`](https://github.com/nicko4o/polars-baseball/blob/main/examples/fangraphs_leaderboard.py) / [`notebooks/fangraphs_leaderboard_demo.ipynb`](https://github.com/nicko4o/polars-baseball/blob/main/notebooks/fangraphs_leaderboard_demo.ipynb)
+- [`examples/mlb_schedule.py`](https://github.com/nicko4o/polars-baseball/blob/main/examples/mlb_schedule.py) / [`notebooks/mlb_schedule_demo.ipynb`](https://github.com/nicko4o/polars-baseball/blob/main/notebooks/mlb_schedule_demo.ipynb)
 
 ## Web Services & Concurrency
 
@@ -114,9 +126,9 @@ python -m benchmarks run statcast_7day_cold [--baseline] [--fail-if-regression]
 
 ## Documentation & Governance
 
-- [Documentation Home & API Index](docs/index.md)
-- [Maintaining Guide](docs/MAINTAINING.md)
-- [Contributing](.github/CONTRIBUTING.md) · [Security Policy](.github/SECURITY.md)
+- [Documentation Home & API Index](https://nicko4o.github.io/polars-baseball/)
+- [Maintaining Guide](https://github.com/nicko4o/polars-baseball/blob/main/docs/MAINTAINING.md)
+- [Contributing](https://github.com/nicko4o/polars-baseball/blob/main/.github/CONTRIBUTING.md) · [Security Policy](https://github.com/nicko4o/polars-baseball/blob/main/.github/SECURITY.md)
 
 ## Data Attribution & Best-Effort Notice
 
@@ -129,4 +141,4 @@ python -m benchmarks run statcast_7day_cold [--baseline] [--fail-if-regression]
 
 ## Citation & License
 
-Cite via [`CITATION.cff`](CITATION.cff). Licensed under the [MIT License](LICENSE) by Nick.
+Cite via [`CITATION.cff`](https://github.com/nicko4o/polars-baseball/blob/main/CITATION.cff). Licensed under the [MIT License](https://github.com/nicko4o/polars-baseball/blob/main/LICENSE) by Nick.

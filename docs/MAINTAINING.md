@@ -1,3 +1,7 @@
+---
+description: "Documentation layering and maintenance rules for polars-baseball contributors."
+---
+
 # Documentation Maintenance Rules
 
 Keep documentation layered and minimal. Source signatures and type annotations are the single source of truth—reference pages use `mkdocstrings` instead of duplicating signatures in prose.

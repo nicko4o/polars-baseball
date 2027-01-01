@@ -1,5 +1,9 @@
-> [!NOTE]
-> All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
+---
+description: "Fetch FanGraphs batting, pitching, fielding, team leaderboards, and RosterResource contract/payroll data into Polars DataFrames."
+---
+
+!!! note
+    All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
 
 # FanGraphs
 

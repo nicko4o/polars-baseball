@@ -1,3 +1,7 @@
+---
+description: "Semantic versioning guarantees, stable public API surface, upstream data drift policy, and provider reliability tiers for polars-baseball."
+---
+
 # Stability & Upstream Schema Policy
 
 This document defines the interface stability guarantees, Semantic Versioning (SemVer) policies, and upstream data drift handling rules for `polars-baseball`.

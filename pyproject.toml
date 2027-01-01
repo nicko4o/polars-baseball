@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "polars-baseball"
 dynamic = ["version"]
-description = "Retrieve baseball data in Python"
+description = "Typed, async-first Python library for MLB, Statcast, FanGraphs, Baseball Reference, Lahman, and Retrosheet data natively in Polars DataFrames."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -18,7 +18,9 @@ maintainers = [
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
+    "Topic :: Scientific/Engineering :: Information Analysis",
     "Topic :: Software Development :: Libraries",
+    "Typing :: Typed",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -27,15 +29,19 @@ classifiers = [
 keywords = [
     "baseball",
     "mlb",
+    "mlb stats api",
     "statcast",
     "baseball savant",
     "fangraphs",
+    "baseball reference",
+    "lahman",
     "retrosheet",
     "sabermetrics",
     "sports analytics",
     "baseball analytics",
     "python baseball",
     "polars",
+    "async",
     "pybaseball alternative",
 ]
 dependencies = [

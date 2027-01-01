@@ -1,5 +1,9 @@
-> [!NOTE]
-> All public exceptions inherit from `PolarsBaseballError`. Inspecting exception types allows application logic to distinguish between invalid caller parameters and upstream service issues.
+---
+description: "Exception hierarchy, retry strategies, and FastAPI lifecycle patterns for resilient polars-baseball data pipelines."
+---
+
+!!! note
+    All public exceptions inherit from `PolarsBaseballError`. Inspecting exception types allows application logic to distinguish between invalid caller parameters and upstream service issues.
 
 # Error Handling & Production Resilience
 
@@ -87,8 +91,8 @@ if __name__ == "__main__":
 
 When running automated pipelines or web endpoints, transient upstream errors (such as HTTP 502/503 or network timeouts) should be retried with exponential backoff.
 
-> [!TIP]
-> Do not retry `ClientError` or `InvalidParameterError` as caller errors will fail consistently without parameter changes.
+!!! tip
+    Do not retry `ClientError` or `InvalidParameterError` as caller errors will fail consistently without parameter changes.
 
 ```python
 import asyncio

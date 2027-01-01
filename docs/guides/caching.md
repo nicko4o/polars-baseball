@@ -1,3 +1,7 @@
+---
+description: "Configure XDG-compliant local Parquet caching, POLARS_BASEBALL_CACHE_DIR, and NullCacheAdapter in polars-baseball."
+---
+
 # Caching Guide
 
 `polars-baseball` includes a file cache to avoid redundant network requests during large data queries.

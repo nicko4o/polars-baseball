@@ -1,5 +1,9 @@
-> [!NOTE]
-> All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
+---
+description: "Access Retrosheet event files, season and postseason game logs, rosters, schedules, and park codes in Polars."
+---
+
+!!! note
+    All public data-fetching APIs are asynchronous. Use `await` inside an async environment, or `asyncio.run()` in scripts.
 
 # Retrosheet
 
