@@ -62,9 +62,11 @@ _MOCK_STATCAST_EV_BATTER = (
 )
 
 _MOCK_BAT_TRACKING = (
-    "id,name,side,avg_bat_speed,swing_tilt,attack_angle,attack_direction,ideal_attack_angle_rate,avg_intercept_y_vs_plate,avg_intercept_y_vs_batter,avg_batter_y_position,avg_batter_x_position,competitive_swings\n"
-    "660271,Ohtani Shohei,L,76.3,30.5,12.5,0.2,25.4,1.5,2.1,0.5,0.2,600\n"
-    "545361,Trout Mike,R,74.5,31.0,11.8,-0.1,24.0,1.4,2.0,0.5,0.1,100\n"
+    "id,name,swings_competitive,percent_swings_competitive,contact,avg_bat_speed,hard_swing_rate,"
+    "squared_up_per_bat_contact,squared_up_per_swing,blast_per_bat_contact,blast_per_swing,"
+    "swing_length,swords,batter_run_value,whiffs,whiff_per_swing,batted_ball_events,batted_ball_event_per_swing\n"
+    "660271,Ohtani Shohei,600,0.90,450,76.3,0.65,0.33,0.245,0.22,0.16,7.6,12,25.0,150,0.25,250,0.42\n"
+    "545361,Trout Mike,100,0.88,75,74.5,0.58,0.30,0.210,0.19,0.14,7.4,5,4.0,25,0.25,40,0.40\n"
 )
 
 _MOCK_SPRINT_SPEED = (
@@ -140,6 +142,7 @@ async def test_composite_percentile_ranks_batter() -> None:
     assert ohtani["exit_velocity_raw"][0] == pytest.approx(95.8)
     assert ohtani["max_ev_raw"][0] == pytest.approx(119.2)
     assert ohtani["bat_speed_raw"][0] == pytest.approx(76.3)
+    assert ohtani["squared_up_rate_raw"][0] == pytest.approx(0.245)
     assert ohtani["sprint_speed_raw"][0] == pytest.approx(28.1)
 
 
@@ -165,6 +168,7 @@ async def test_player_percentile_profile_batter() -> None:
     assert metrics.get("exit_velocity") == pytest.approx(95.8)
     assert metrics.get("max_ev") == pytest.approx(119.2)
     assert metrics.get("bat_speed") == pytest.approx(76.3)
+    assert metrics.get("squared_up_rate") == pytest.approx(0.245)
     assert metrics.get("sprint_speed") == pytest.approx(28.1)
 
 

@@ -465,3 +465,47 @@ async def test_catcher_stance() -> None:
     assert called_params["year"] == "2026"
     assert isinstance(df, pl.DataFrame)
     assert df.height == 2
+
+
+@pytest.mark.asyncio
+async def test_bat_tracking_summary() -> None:
+    mock_csv = (
+        '"id","name","swings_competitive","percent_swings_competitive","contact","avg_bat_speed","hard_swing_rate",'
+        '"squared_up_per_bat_contact","squared_up_per_swing","blast_per_bat_contact","blast_per_swing",'
+        '"swing_length","swords","batter_run_value","whiffs","whiff_per_swing","batted_ball_events",'
+        '"batted_ball_event_per_swing"\n'
+        '665833,"Cruz, Oneil",821,0.9072,556,"78.7603",0.7820,0.3273,0.2217,0.2518,0.1705,"7.7588",19,-15.0,265,0.3228,275,0.3350\n'
+        '691406,"Caminero, Junior",1096,0.9095,842,"78.4932",0.8075,0.2922,0.2245,0.2257,0.1734,"8.4186",21,2.9,254,0.2318,429,0.3914\n'
+    )
+    mock_cache = MagicMock()
+    mock_cache.get.return_value = None
+    mock_cache.get_or_fetch = AsyncMock(side_effect=_get_or_fetch)
+    mock_http = AsyncMock(spec=HttpClient)
+    mock_http.get_text.return_value = mock_csv
+    ctx = BaseballClient(http=mock_http, cache=mock_cache)
+
+    df = await ctx.savant.bat_tracking_summary(2025, player_type="pitcher", min_swings=100)
+
+    called_url = mock_http.get_text.call_args.args[0]
+    called_params = mock_http.get_text.call_args.kwargs["params"]
+    assert called_url.endswith("/leaderboard/bat-tracking")
+    assert called_params["dateStart"] == "2025-01-01"
+    assert called_params["dateEnd"] == "2025-12-31"
+    assert called_params["gameType"] == "Regular"
+    assert called_params["minSwings"] == "100"
+    assert called_params["minGroupSwings"] == "1"
+    assert called_params["seasonStart"] == "2025"
+    assert called_params["seasonEnd"] == "2025"
+    assert called_params["type"] == "pitcher"
+    assert called_params["csv"] == "true"
+    assert isinstance(df, pl.DataFrame)
+    assert df.height == 2
+    assert "hard_swing_rate" in df.columns
+    assert "blast_per_swing" in df.columns
+    assert "squared_up_per_swing" in df.columns
+    assert "swing_length" in df.columns
+    assert "swords" in df.columns
+    assert df.schema["avg_bat_speed"] == pl.Float64
+    assert df.schema["swing_length"] == pl.Float64
+    assert df["avg_bat_speed"][0] == pytest.approx(78.7603)
+    assert df["swing_length"][0] == pytest.approx(7.7588)

@@ -59,6 +59,19 @@ LEADERBOARDS: dict[str, LeaderboardDef] = {
             "type": None,
         },
     ),
+    "bat_tracking_summary": LeaderboardDef(
+        path="/leaderboard/bat-tracking",
+        params={
+            "dateStart": None,
+            "dateEnd": None,
+            "gameType": "Regular",
+            "minSwings": None,
+            "minGroupSwings": "1",
+            "seasonStart": None,
+            "seasonEnd": None,
+            "type": None,
+        },
+    ),
     "run_value": LeaderboardDef(
         path="/leaderboard/swing-take",
         params={

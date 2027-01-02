@@ -246,6 +246,24 @@ class SavantLeaderboardMixin:
             type=player_type,
         )
 
+    async def bat_tracking_summary(
+        self,
+        year: int,
+        player_type: Literal["batter", "pitcher"] = "batter",
+        min_swings: int | str = SAVANT_MIN_QUALIFYING,
+    ) -> pl.DataFrame:
+        """Fetch core Bat Tracking summary metrics (Bat Speed, Fast-Swing%, Blast%, Squared-Up%, Swing Length, Swords)."""
+        return await fetch_leaderboard(
+            "bat_tracking_summary",
+            self._client,
+            dateStart=f"{year}-01-01",
+            dateEnd=f"{year}-12-31",
+            minSwings=str(min_swings),
+            seasonStart=str(year),
+            seasonEnd=str(year),
+            type=player_type,
+        )
+
     async def pitcher_bat_tracking(
         self,
         year: int,
