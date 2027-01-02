@@ -1,0 +1,59 @@
+# polars-baseball
+
+> Typed, async-first Python library for retrieving MLB and baseball analytics data from Statcast, Baseball Savant, FanGraphs, Baseball Reference, Lahman, Retrosheet, and the MLB Stats API natively into Polars DataFrames.
+
+- Package: `polars-baseball` (import as `polars_baseball`)
+- Docs: https://nicko4o.github.io/polars-baseball/
+- Repository: https://github.com/nicko4o/polars-baseball
+- PyPI: https://pypi.org/project/polars-baseball/
+- Python: >=3.11
+
+## Quick Start
+
+```python
+import asyncio
+from polars_baseball import BaseballClient
+
+
+async def main() -> None:
+    async with BaseballClient() as client:
+        df = await client.savant.pitcher(
+            start_date="2026-06-01",
+            end_date="2026-06-01",
+            player_id=506433,
+        )
+        print(df.head())
+
+
+asyncio.run(main())
+```
+
+## Key API Namespaces
+
+- `client.savant`: [Statcast & Baseball Savant](https://nicko4o.github.io/polars-baseball/reference/statcast/) — `statcast`, `pitcher`, `batter`, `single_game`, `expected_stats`, `park_factors`, `sync_statcast`, `scan_statcast`
+- `client.mlb`: [MLB Stats API](https://nicko4o.github.io/polars-baseball/reference/mlb_api/) — `schedule`, `roster`, `people`, `standings`, `game_boxscore`, `game_play_by_play`, `game_feed_live`, `player_stats`, `transactions`, `draft`, `film_room_search`, `top_prospects`
+- `client.fangraphs`: [FanGraphs](https://nicko4o.github.io/polars-baseball/reference/fangraphs/) — `batting`, `pitching`, `fielding`, `team_batting`, `team_pitching`, `season_schedule`, `contracts`, `contract_years`, `team_payroll`
+- `client.bref`: [Baseball Reference](https://nicko4o.github.io/polars-baseball/reference/bref/) — `bwar_bat`, `bwar_pitch`, `game_logs`, `splits`
+- `client.lahman`: [Lahman Database](https://nicko4o.github.io/polars-baseball/reference/lahman/) — `batting`, `pitching`, `fielding`, `people`, `teams_core`, `salaries`, `hall_of_fame`
+- `client.retrosheet`: [Retrosheet](https://nicko4o.github.io/polars-baseball/reference/retrosheet/) — `events`, `season_game_logs`, `world_series_logs`, `rosters`, `schedules`, `park_codes`
+- `client.lookup`: [Player & Team Lookups](https://nicko4o.github.io/polars-baseball/reference/lookups/) — `playerid_lookup`, `playerid_reverse_lookup`, `chadwick_register`, `team_ids`
+
+## Guides
+
+- [Caching & Storage](https://nicko4o.github.io/polars-baseball/guides/caching/)
+- [Error Handling & Production Resilience](https://nicko4o.github.io/polars-baseball/guides/error_handling/)
+- [Stability & Upstream Schema Policy](https://nicko4o.github.io/polars-baseball/reference/stability/)
+
+## Reliability Tiers
+
+- Tier 1 (structured APIs / archives, no anti-bot gate): `client.savant`, `client.mlb`, `client.lahman`, `client.retrosheet`, `client.lookup`
+- Tier 2 (best-effort scrapers behind Cloudflare Turnstile / strict rate limits): `client.fangraphs`, `client.bref` (configure `bref_requests_per_minute` and `extra_headers` / `CF_CLEARANCE` / `CF_COOKIE`, or rely on local Parquet cache)
+
+## Agent Integration Notes
+
+- All public data-fetching methods are `async def`; local helpers `client.lookup.team_ids()` and `client.lookup.reset()` are synchronous.
+- Return type is `polars.DataFrame`, except `client.bref.splits()` (`BRefSplits`) and `client.savant.scan_statcast()` (`polars.LazyFrame`).
+- Date parameters accept `YYYY-MM-DD` strings or `datetime.date` objects.
+- Common cross-provider IDs: `key_mlbam` (for `client.savant` and `client.mlb`), `key_fangraphs`, `key_bbref`, `key_retro`. Resolve via `await client.lookup.playerid_lookup("Last", "First")` or `await client.lookup.playerid_reverse_lookup([id], key_type=KeyType.MLBAM)`.
+- Error handling: never retry `ClientError` / `InvalidParameterError`; retry transient `ServerError` (`PolarsBaseballHttpServerError`, `PolarsBaseballTransportError`, `UpstreamUnavailableError`).
+- Caching: XDG-compliant Parquet cache is initialized lazily on first cached request (`POLARS_BASEBALL_CACHE_DIR` overrides location; pass `NullCacheAdapter()` to disable). For multi-season Statcast analytics, prefer `client.savant.sync_statcast()` + `client.savant.scan_statcast()`.

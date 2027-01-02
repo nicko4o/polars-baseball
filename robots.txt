@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://nicko4o.github.io/polars-baseball/sitemap.xml
