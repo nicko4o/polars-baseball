@@ -119,7 +119,9 @@ async def _fetch_batter_raw_sources(client: BaseballClient, year: int) -> dict[s
     if year >= STATCAST_BAT_TRACKING_START_YEAR:
 
         async def _fetch_bat() -> tuple[str, pl.DataFrame]:
-            df = await _safe_fetch_source("bat_tracking", lambda: client.savant.bat_tracking(year, "batter"))
+            df = await _safe_fetch_source(
+                "bat_tracking_summary", lambda: client.savant.bat_tracking_summary(year, "batter")
+            )
             if "id" in df.columns and "player_id" not in df.columns:
                 df = df.rename({"id": "player_id"})
             return "bat", _normalize_name_col(df)
@@ -210,7 +212,7 @@ def _collect_raw_metric_dfs(
             bat_df = sources["bat"]
             raw_dfs.append(_extract_metric_series(bat_df, ("avg_bat_speed", "bat_speed"), "bat_speed_raw"))
             raw_dfs.append(
-                _extract_metric_series(bat_df, ("ideal_attack_angle_rate", "squared_up_rate"), "squared_up_rate_raw")
+                _extract_metric_series(bat_df, ("squared_up_per_swing", "squared_up_rate"), "squared_up_rate_raw")
             )
         if "sprint" in sources:
             raw_dfs.append(_extract_metric_series(sources["sprint"], ("sprint_speed",), "sprint_speed_raw"))

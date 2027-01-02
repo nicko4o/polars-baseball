@@ -57,7 +57,7 @@ if __name__ == "__main__":
 | Pitch-level queries | `statcast`, `pitcher`, `batter`, `single_game` |
 | Local partitioned Parquet | `sync_statcast`, `scan_statcast` |
 | Gamefeeds | `gamefeed_exit_velocity`, `gamefeed_exit_velocity_many`, `gamefeed_pitch_data`, `gamefeed_pitch_data_many` |
-| Batting & baserunning | `bat_tracking`, `exitvelo_barrels`, `expected_stats`, `run_value`, `sprint_speed`, `running_splits`, `base_stealing`, `baserunning_run_value` |
+| Batting & baserunning | `bat_tracking`, `bat_tracking_summary`, `exitvelo_barrels`, `expected_stats`, `run_value`, `sprint_speed`, `running_splits`, `base_stealing`, `baserunning_run_value` |
 | Pitching | `pitcher_active_spin`, `pitcher_arsenal_stats`, `pitch_arsenal_stats`, `pitcher_bat_tracking`, `pitcher_exitvelo_barrels`, `pitcher_expected_stats`, `pitcher_pitch_arsenal`, `pitcher_pitch_movement`, `pitcher_run_value`, `pitcher_spin_dir_comp`, `pitch_tempo` |
 | Fielding & catching | `outs_above_average`, `fielding_run_value`, `arm_strength`, `outfield_catch_prob`, `outfield_directional_oaa`, `outfielder_jump`, `catcher_blocking`, `catcher_framing`, `catcher_poptime`, `catcher_stance`, `catcher_throwing` |
 | Percentile ranks & profiles | `batter_percentile_ranks`, `pitcher_percentile_ranks`, `composite_percentile_ranks`, `player_percentile_profile` |
