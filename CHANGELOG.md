@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-03
+
 ### Added
 
 - Added `client.savant.bat_tracking_summary(year, player_type="batter", min_swings="q")` to fetch Baseball Savant's primary Bat Tracking summary leaderboard (`/leaderboard/bat-tracking`), including `hard_swing_rate`, `blast_per_swing`, `blast_per_bat_contact`, `squared_up_per_swing`, `squared_up_per_bat_contact`, `swing_length`, and `swords` (#221).
